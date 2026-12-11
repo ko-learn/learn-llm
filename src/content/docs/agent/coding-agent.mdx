@@ -1,0 +1,169 @@
+---
+title: Bekerja Bareng Coding Agent
+description: Memberi tugas ke coding agent dengan instruksi proyek dan kriteria selesai yang jelas, lalu memeriksa hasilnya sendiri dengan git dan test.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Kamu meminta coding agent menambahkan diskon member 10% ke kode toko Seduh, dan beberapa menit kemudian ia melapor "selesai, semua test lulus". Laporan itu belum bukti, jadi bab ini membahas cara memberi tugas yang jelas dan cara mengecek hasilnya sendiri.
+
+## Instruksi proyek
+
+Coding agent menjalankan loop dari bab [Agent Loop](../agent-loop/) dengan tool untuk membaca file, menjalankan perintah, mengedit kode, dan menjalankan test. Setiap sesi dimulai tanpa ingatan soal proyekmu, jadi aturan proyek ditulis di file instruksi yang dibaca di awal sesi: file teks di akar proyek, misalnya `INSTRUKSI.md`. Siapkan dulu proyek kecilnya.
+
+```bash
+mkdir toko && cd toko && git init -q
+```
+
+```js title="harga.mjs"
+// Harga dalam rupiah, selalu bilangan bulat
+export function totalBelanja(items) {
+  return items.reduce((total, item) => total + item.harga * item.jumlah, 0);
+}
+```
+
+```md title="INSTRUKSI.md"
+# Toko Seduh
+
+## Perintah
+- Test: `node uji-harga.mjs`
+
+## Aturan
+- Harga dalam rupiah dan selalu bilangan bulat. Jangan simpan uang sebagai pecahan.
+- Setiap perubahan logika harga wajib disertai test di `uji-harga.mjs`.
+- Jangan membaca atau mengubah file `.env`.
+```
+
+```bash
+git add .
+git commit -qm "Tambah perhitungan total belanja"
+git log --oneline
+```
+
+```text
+cf2afac (HEAD -> main) Tambah perhitungan total belanja
+```
+
+Isi `INSTRUKSI.md` cukup pendek: perintah test yang persis, aturan yang nggak bisa ditebak dari kode, dan larangan yang tegas.
+
+## Tugas dan branch
+
+Tugas yang baik menyebut kapan pekerjaan dianggap selesai, dengan kriteria yang bisa dicek satu per satu, baik oleh agent maupun olehmu.
+
+```md title="Tugas"
+Tambahkan diskon member 10% di totalBelanja.
+
+Kriteria selesai:
+- totalBelanja(items, { member: true }) memberi diskon 10%, dibulatkan ke rupiah terdekat.
+- Tanpa opsi member, hasilnya sama seperti sebelumnya.
+- Ada test untuk kedua kasus di uji-harga.mjs, dan node uji-harga.mjs lulus.
+- Jangan mengubah file selain harga.mjs dan uji-harga.mjs.
+```
+
+Kerjakan di branch terpisah supaya perubahan agent mudah dibandingkan dan mudah dibuang. Satu tugas kecil per branch juga menjaga diff-nya cukup pendek untuk benar-benar dibaca.
+
+```bash
+git switch -c agent/diskon-member
+```
+
+```text
+Switched to a new branch 'agent/diskon-member'
+```
+
+## Memeriksa hasil kerja
+
+Anggap agent sudah selesai dan menulis dua file ini.
+
+```js title="harga.mjs"
+// Harga dalam rupiah, selalu bilangan bulat
+export function totalBelanja(items, { member = false } = {}) {
+  const subtotal = items.reduce((total, item) => total + item.harga * item.jumlah, 0);
+  return member ? Math.round(subtotal * 0.9) : subtotal;
+}
+```
+
+```js title="uji-harga.mjs"
+import assert from 'node:assert/strict';
+import { totalBelanja } from './harga.mjs';
+
+const keranjang = [
+  { harga: 95000, jumlah: 2 }, // Gayo 250 g
+  { harga: 45000, jumlah: 1 }, // filter V60
+];
+
+assert.equal(totalBelanja(keranjang), 235000);
+assert.equal(totalBelanja(keranjang, { member: true }), 211500);
+console.log('2 test lulus');
+```
+
+Mulai pemeriksaan dari daftar file yang berubah.
+
+```bash
+git status --short
+git diff --stat
+```
+
+```text
+ M harga.mjs
+?? uji-harga.mjs
+ harga.mjs | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+```
+
+`git diff --stat` cuma menghitung file yang sudah di-track, jadi `uji-harga.mjs` nggak muncul di sana. `git status` menampilkannya dengan tanda `??`. Tanpa langkah ini, file baru bisa lolos tanpa pernah kamu baca. Berikutnya, baca diff-nya dan jalankan test sendiri.
+
+```bash
+git diff harga.mjs
+node uji-harga.mjs
+```
+
+```text
+diff --git a/harga.mjs b/harga.mjs
+index 5fd5b49..f76bc37 100644
+--- a/harga.mjs
++++ b/harga.mjs
+@@ -1,4 +1,5 @@
+ // Harga dalam rupiah, selalu bilangan bulat
+-export function totalBelanja(items) {
+-  return items.reduce((total, item) => total + item.harga * item.jumlah, 0);
++export function totalBelanja(items, { member = false } = {}) {
++  const subtotal = items.reduce((total, item) => total + item.harga * item.jumlah, 0);
++  return member ? Math.round(subtotal * 0.9) : subtotal;
+ }
+2 test lulus
+```
+
+Coba ubah `0.9` menjadi `0.8` di `harga.mjs` lalu jalankan test lagi. Test-nya harus gagal. Kalau tetap lulus, test itu nggak menguji apa-apa.
+
+## Izin dan rahasia
+
+Dalam mode bawaan, coding agent meminta persetujuanmu sebelum sebagian besar edit file dan perintah shell. Perintah rutin bisa diizinkan dan perintah berbahaya dilarang lewat `.agent/settings.json`, yang ikut di-commit untuk seluruh tim. Aturan pribadi masuk ke `.agent/settings.local.json`.
+
+```json title=".agent/settings.json"
+{
+  "permissions": {
+    "allow": ["Bash(node uji-harga.mjs)"],
+    "deny": ["Bash(git push *)", "Read(./.env)", "Read(./secrets/**)"]
+  }
+}
+```
+
+Rule `Bash(git push *)` mencegah agent mengirim kode ke remote tanpa kamu, dan `Read(./.env)` menghalangi tool baca file milik agent dari file itu.
+
+<Aside type="caution">
+Deny rule untuk `Read` berlaku pada tool file bawaan coding agent. Perintah shell yang membuka file secara nggak langsung, misalnya script Node yang membaca `.env` sendiri, masih bisa lolos. Simpan rahasia produksi di luar folder kerja agent, dan aktifkan sandbox kalau butuh batasan di tingkat sistem operasi.
+</Aside>
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+- Setelah agent commit, jalankan `git diff --stat main` untuk melihat semua perubahan di branch sekaligus.
+- Kalau `package.json` berubah, jalankan `git diff main -- package.json` dan pastikan setiap dependency baru memang ada di registry (cara mengeceknya ada di bab [Halusinasi](../../prompting/halusinasi/)) dan memang dibutuhkan.
+</Aside>
+
+## Ringkasan
+
+- Coding agent membaca file, menjalankan perintah, mengedit kode, dan menjalankan test dalam loop. Aturan proyek ditulis di file instruksi proyek.
+- Tulis tugas dengan kriteria selesai yang bisa dicek, lalu kerjakan di branch terpisah.
+- Periksa sendiri: `git status --short` untuk file baru, `git diff` untuk isinya, lalu jalankan test.
+- Atur izin di `.agent/settings.json` dan simpan rahasia produksi di luar folder kerja agent.

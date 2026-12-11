@@ -1,0 +1,198 @@
+---
+title: Agent Loop
+description: Agent sebagai loop yang memanggil model dan menjalankan tool sampai tugas selesai, lengkap dengan batas langkah, error yang bisa dipulihkan, dan tool paralel.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Pelanggan menulis, "Pesan 2 Gayo 250 g dan 1 filter V60, kirim ke Jl. Kaliurang 12, Yogyakarta." Asisten Seduh perlu mengecek stok, menghitung total, lalu membuat pesanan, dan model sendiri yang menentukan urutannya.
+
+## Loop-nya
+
+Agent pada dasarnya loop: panggil model, jalankan tool yang diminta, kirim hasilnya, lalu ulangi sampai `stop_reason` bukan lagi `tool_use`. Di bab [Tool Calling](../tool-calling/) kamu menulis satu putaran, dan di sini putaran itu diulang. Modul di bawah memisahkan loop dari model, jadi model palsunya bisa diganti `client.messages.create` tanpa mengubah loop. Ada dua pengaman: batas `maxLangkah`, dan `jalankanTool` yang mengubah exception menjadi `tool_result` dengan `is_error: true`.
+
+```js title="agen.mjs"
+// Data palsu untuk simulasi
+const PRODUK = {
+  'GAYO-250': { harga: 95000, stok: 12 },
+  'FILTER-V60': { harga: 45000, stok: 40 },
+};
+let nomorPesanan = 1042;
+
+const HANDLER = {
+  cek_stok({ sku }) {
+    if (!PRODUK[sku]) throw new Error(`SKU ${sku} nggak terdaftar`);
+    return { sku, ...PRODUK[sku] };
+  },
+  hitung_total({ items }) {
+    const subtotal = items.reduce((s, i) => s + PRODUK[i.sku].harga * i.jumlah, 0);
+    const ongkir = subtotal >= 150000 ? 0 : 20000;
+    return { subtotal, ongkir, total: subtotal + ongkir };
+  },
+  buat_pesanan({ items, alamat }) {
+    if (!alamat.trim()) throw new Error('alamat pengiriman kosong, tanyakan ke pelanggan');
+    if (items.some((i) => !Number.isInteger(i.jumlah) || i.jumlah < 1)) {
+      throw new Error('jumlah harus bilangan bulat positif');
+    }
+    return { id: `SD-${nomorPesanan++}`, alamat };
+  },
+};
+
+function jalankanTool(blok) {
+  try {
+    const fungsi = HANDLER[blok.name];
+    if (!fungsi) throw new Error(`tool ${blok.name} nggak ada`);
+    return { type: 'tool_result', tool_use_id: blok.id, content: JSON.stringify(fungsi(blok.input)) };
+  } catch (err) {
+    return { type: 'tool_result', tool_use_id: blok.id, content: err.message, is_error: true };
+  }
+}
+
+const ringkas = (s) => (s.length > 60 ? `${s.slice(0, 57)}...` : s);
+
+export async function jalankanAgent({ model, pertanyaan, maxLangkah }) {
+  const messages = [{ role: 'user', content: pertanyaan }];
+
+  for (let langkah = 1; langkah <= maxLangkah; langkah++) {
+    const response = await model(messages); // di kode asli: client.messages.create(...)
+    messages.push({ role: 'assistant', content: response.content });
+
+    if (response.stop_reason !== 'tool_use') {
+      console.log(`Langkah ${langkah}: selesai (${response.stop_reason}), riwayat ${messages.length} pesan`);
+      return response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    }
+
+    const panggilan = response.content.filter((b) => b.type === 'tool_use');
+    const hasil = panggilan.map(jalankanTool);
+    console.log(`Langkah ${langkah}: ${panggilan.length} tool`);
+    panggilan.forEach((b, i) => {
+      const status = hasil[i].is_error ? 'ERROR ' : '';
+      console.log(`  ${b.name} ${ringkas(JSON.stringify(b.input))} -> ${status}${ringkas(hasil[i].content)}`);
+    });
+
+    // Semua hasil dari satu respons dikirim dalam satu pesan user
+    messages.push({ role: 'user', content: hasil });
+  }
+
+  console.log(`Berhenti: batas ${maxLangkah} langkah tercapai`);
+  return null;
+}
+
+// Model palsu: memutar respons yang sudah diskenariokan, satu per panggilan
+let nomorId = 1;
+export const minta = (...daftar) => ({
+  stop_reason: 'tool_use',
+  content: daftar.map(([name, input]) => ({ type: 'tool_use', id: `toolu_0${nomorId++}`, name, input })),
+});
+export const jawab = (text) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }] });
+export function modelSkenario(respons) {
+  let i = 0;
+  return () => respons[Math.min(i++, respons.length - 1)];
+}
+```
+
+## Tugas beberapa langkah
+
+Skenario pertama berjalan mulus dari cek stok sampai pesanan dibuat.
+
+```js
+import { jalankanAgent, modelSkenario, minta, jawab } from './agen.mjs';
+
+const items = [{ sku: 'GAYO-250', jumlah: 2 }, { sku: 'FILTER-V60', jumlah: 1 }];
+const model = modelSkenario([
+  minta(['cek_stok', { sku: 'GAYO-250' }], ['cek_stok', { sku: 'FILTER-V60' }]),
+  minta(['hitung_total', { items }]),
+  minta(['buat_pesanan', { items, alamat: 'Jl. Kaliurang 12, Yogyakarta' }]),
+  jawab('Pesanan SD-1042 sudah dibuat. Totalnya Rp235.000, sudah gratis ongkir.'),
+]);
+
+const jawaban = await jalankanAgent({
+  model,
+  pertanyaan: 'Pesan 2 Gayo 250 g dan 1 filter V60, kirim ke Jl. Kaliurang 12, Yogyakarta.',
+  maxLangkah: 6,
+});
+console.log('Jawaban:', jawaban);
+```
+
+```text
+Langkah 1: 2 tool
+  cek_stok {"sku":"GAYO-250"} -> {"sku":"GAYO-250","harga":95000,"stok":12}
+  cek_stok {"sku":"FILTER-V60"} -> {"sku":"FILTER-V60","harga":45000,"stok":40}
+Langkah 2: 1 tool
+  hitung_total {"items":[{"sku":"GAYO-250","jumlah":2},{"sku":"FILTER-V6... -> {"subtotal":235000,"ongkir":0,"total":235000}
+Langkah 3: 1 tool
+  buat_pesanan {"items":[{"sku":"GAYO-250","jumlah":2},{"sku":"FILTER-V6... -> {"id":"SD-1042","alamat":"Jl. Kaliurang 12, Yogyakarta"}
+Langkah 4: selesai (end_turn), riwayat 8 pesan
+Jawaban: Pesanan SD-1042 sudah dibuat. Totalnya Rp235.000, sudah gratis ongkir.
+```
+
+Di langkah 1 model meminta dua `cek_stok` sekaligus, dan kedua hasilnya dikirim dalam satu pesan `user`. Kalau dipecah menjadi dua pesan, riwayat seperti itu mengajari model untuk berhenti memanggil tool secara paralel. Riwayat akhirnya 8 pesan: pertanyaan, tiga pasang permintaan dan hasil tool, lalu jawaban.
+
+## Saat tool gagal
+
+Pelanggan lain lupa menyebut alamat, dan model tetap mencoba membuat pesanan.
+
+```js
+import { jalankanAgent, modelSkenario, minta, jawab } from './agen.mjs';
+
+const model = modelSkenario([
+  minta(['buat_pesanan', { items: [{ sku: 'GAYO-250', jumlah: 1 }], alamat: '' }]),
+  jawab('Siap, Kak. Pesanannya mau dikirim ke alamat mana?'),
+]);
+
+const jawaban = await jalankanAgent({ model, pertanyaan: 'Pesan 1 Gayo 250 g ya.', maxLangkah: 6 });
+console.log('Jawaban:', jawaban);
+```
+
+```text
+Langkah 1: 1 tool
+  buat_pesanan {"items":[{"sku":"GAYO-250","jumlah":1}],"alamat":""} -> ERROR alamat pengiriman kosong, tanyakan ke pelanggan
+Langkah 2: selesai (end_turn), riwayat 4 pesan
+Jawaban: Siap, Kak. Pesanannya mau dikirim ke alamat mana?
+```
+
+Loop-nya nggak ikut crash. Pesan error dari handler sampai ke model sebagai `tool_result` dengan `is_error: true`, dan model memakainya untuk bertanya ke pelanggan. Karena itu, tulis pesan error yang menyebut apa yang salah dan apa langkah berikutnya.
+
+## Batas langkah
+
+Model yang salah arah bisa memanggil tool terus-menerus, dan setiap putaran menambah tagihan.
+
+```js
+import { jalankanAgent, modelSkenario, minta } from './agen.mjs';
+
+// Model yang terus mengecek stok tanpa pernah menjawab
+const model = modelSkenario([minta(['cek_stok', { sku: 'GAYO-250' }])]);
+
+const jawaban = await jalankanAgent({ model, pertanyaan: 'Gayo masih ada?', maxLangkah: 3 });
+console.log('Jawaban:', jawaban);
+```
+
+```text
+Langkah 1: 1 tool
+  cek_stok {"sku":"GAYO-250"} -> {"sku":"GAYO-250","harga":95000,"stok":12}
+Langkah 2: 1 tool
+  cek_stok {"sku":"GAYO-250"} -> {"sku":"GAYO-250","harga":95000,"stok":12}
+Langkah 3: 1 tool
+  cek_stok {"sku":"GAYO-250"} -> {"sku":"GAYO-250","harga":95000,"stok":12}
+Berhenti: batas 3 langkah tercapai
+Jawaban: null
+```
+
+Saat batas tercapai, beri pengguna pesan yang jelas dan simpan riwayatnya untuk diperiksa.
+
+Alur pesanan Seduh sebenarnya selalu sama: cek stok, hitung, buat pesanan. Untuk urutan yang pasti, workflow biasa yang memanggil fungsi-fungsi itu satu per satu lebih murah dan lebih mudah dites. Agent baru sepadan kalau langkahnya sulit ditentukan di depan, hasilnya layak dibayar lebih mahal, dan kesalahannya bisa ditangkap. Kalau nggak mau menulis loop sendiri, SDK punya tool runner (beta) lewat `client.beta.messages.toolRunner()`. Ada juga Managed Agents (beta), tempat Anthropic menjalankan loop sekaligus sandbox untuk tool-nya, dengan biaya runtime di luar token.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+- Cari setiap `while (true)` atau loop agent di kodenya. Harus ada batas langkah yang menghentikannya.
+- Cek handler tool yang membuat atau mengubah data. Exception-nya harus berakhir sebagai `tool_result` dengan `is_error: true`, dan loop-nya nggak boleh crash.
+- Cek semua `tool_result` dari satu respons model dikirim dalam satu pesan `user`.
+</Aside>
+
+## Ringkasan
+
+- Agent berupa loop: panggil model, jalankan tool yang diminta, kirim hasilnya, ulangi sampai `stop_reason` bukan `tool_use`.
+- Panggilan tool paralel dijawab dengan semua `tool_result` dalam satu pesan `user`.
+- Error dari tool dikirim sebagai `tool_result` dengan `is_error: true`, jadi model bisa memperbaiki langkah atau bertanya ke pengguna.
+- Selalu pasang batas langkah. Untuk urutan kerja yang pasti, workflow biasa lebih murah dan lebih mudah dites daripada agent.

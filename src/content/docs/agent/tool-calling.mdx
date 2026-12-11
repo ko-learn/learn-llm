@@ -1,0 +1,170 @@
+---
+title: Tool Calling
+description: Cara model meminta kodemu menjalankan fungsi lewat blok tool_use, dan cara mengirim hasilnya kembali sebagai tool_result.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Pelanggan bertanya ke asisten Seduh, "Gayo 250 gram masih ada?" Angka stoknya tersimpan di database gudang, dan model nggak punya akses ke sana. Lewat tool calling, model bisa meminta kodemu mengeceknya.
+
+## Mendefinisikan tool
+
+Sebuah tool terdiri dari `name`, `description`, dan `input_schema` berupa JSON Schema untuk inputnya. Model nggak pernah melihat kode fungsimu. Ia memutuskan kapan memanggil tool hanya dari nama dan deskripsinya, jadi tulis deskripsi yang menyebut kapan tool itu dipakai. Deskripsi per properti, seperti contoh format SKU di bawah, ikut dibaca juga. Dengan `strict: true`, input dari model dijamin cocok dengan schema, asal schema-nya mencantumkan `required` dan `additionalProperties: false`.
+
+```js title="alat.mjs"
+// Definisi tool yang dikirim ke API
+export const cekStokTool = {
+  name: 'cek_stok',
+  description:
+    'Mengecek sisa stok satu produk di gudang Seduh. Panggil setiap kali pelanggan menanyakan ketersediaan atau jumlah stok sebuah produk.',
+  strict: true,
+  input_schema: {
+    type: 'object',
+    properties: {
+      sku: { type: 'string', description: 'Kode produk, misalnya GAYO-250' },
+    },
+    required: ['sku'],
+    additionalProperties: false,
+  },
+};
+
+// Gudang palsu untuk simulasi
+const GUDANG = { 'GAYO-250': 12, 'TORAJA-250': 0, 'FILTER-V60': 40 };
+
+export function cekStok({ sku }) {
+  if (!(sku in GUDANG)) return { error: `SKU ${sku} nggak terdaftar` };
+  return { sku, stok: GUDANG[sku] };
+}
+```
+
+## Satu putaran tool calling
+
+Saat butuh tool, model membalas dengan blok `tool_use` dan `stop_reason: 'tool_use'`. Kodemu menyimpan balasan itu utuh ke riwayat, menjalankan fungsinya, lalu mengirim blok `tool_result` dengan `tool_use_id` yang sama. Model palsu di bawah sudah diskenariokan untuk meminta `cek_stok` sekali, jadi fokuslah pada kode di sekitarnya.
+
+```js
+import { cekStok } from './alat.mjs';
+
+const handler = { cek_stok: cekStok };
+
+// Model palsu: pertama meminta tool, setelah dapat hasilnya baru menjawab
+function modelPalsu(messages) {
+  const terakhir = messages.at(-1);
+  if (typeof terakhir.content === 'string') {
+    return {
+      stop_reason: 'tool_use',
+      content: [
+        { type: 'thinking', thinking: '', signature: 'EqQBCkgI...' },
+        { type: 'tool_use', id: 'toolu_01A9Seduh', name: 'cek_stok', input: { sku: 'GAYO-250' } },
+      ],
+    };
+  }
+  const { stok } = JSON.parse(terakhir.content[0].content);
+  return {
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text: `Masih ada, Kak. Gayo 250 gram tinggal ${stok} bungkus.` }],
+  };
+}
+
+function cetakRespons(r) {
+  console.log(`[assistant] stop_reason: ${r.stop_reason}`);
+  for (const b of r.content) {
+    if (b.type === 'thinking') console.log('  thinking (isi kosong)');
+    if (b.type === 'tool_use') console.log(`  tool_use ${b.id} ${b.name} ${JSON.stringify(b.input)}`);
+    if (b.type === 'text') console.log(`  text: ${b.text}`);
+  }
+}
+
+const messages = [{ role: 'user', content: 'Gayo 250 gram masih ada?' }];
+console.log(`[user] ${messages[0].content}`);
+
+let response = modelPalsu(messages);
+cetakRespons(response);
+
+if (response.stop_reason === 'tool_use') {
+  messages.push({ role: 'assistant', content: response.content });
+
+  const hasil = response.content
+    .filter((b) => b.type === 'tool_use')
+    .map((b) => {
+      const fungsi = handler[b.name];
+      return { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(fungsi(b.input)) };
+    });
+  messages.push({ role: 'user', content: hasil });
+  for (const h of hasil) console.log(`[user] tool_result ${h.tool_use_id}: ${h.content}`);
+
+  response = modelPalsu(messages);
+  cetakRespons(response);
+}
+```
+
+```text
+[user] Gayo 250 gram masih ada?
+[assistant] stop_reason: tool_use
+  thinking (isi kosong)
+  tool_use toolu_01A9Seduh cek_stok {"sku":"GAYO-250"}
+[user] tool_result toolu_01A9Seduh: {"sku":"GAYO-250","stok":12}
+[assistant] stop_reason: end_turn
+  text: Masih ada, Kak. Gayo 250 gram tinggal 12 bungkus.
+```
+
+Model nggak menyentuh gudang sama sekali. Ia cuma menulis permintaan `{"sku":"GAYO-250"}`, dan angka 12 datang dari `cekStok` di kodemu. Hasil tool dikirim dengan role `user`, karena dari sisi API semua yang bukan tulisan model datang dari pihak user. Kalau SKU-nya nggak terdaftar, `cekStok` mengembalikan objek `error`. Bab [Agent Loop](../agent-loop/) menandai hasil seperti itu dengan `is_error: true` supaya model bisa memperbaiki langkahnya.
+
+## Request sungguhan
+
+Versi dengan API asli memakai definisi tool yang sama. Daftar SKU ditaruh di `system` supaya model tahu kode produk yang valid.
+
+```js title="stok.js"
+import Anthropic from '@anthropic-ai/sdk';
+import { cekStokTool, cekStok } from './alat.mjs';
+
+const client = new Anthropic();
+const params = {
+  model: 'nama-model',
+  max_tokens: 16000,
+  system: 'Kamu asisten toko kopi Seduh. SKU yang tersedia: GAYO-250 (Gayo 250 g), TORAJA-250 (Toraja 250 g), FILTER-V60 (kertas filter V60).',
+  tools: [cekStokTool],
+};
+const messages = [{ role: 'user', content: 'Gayo 250 gram masih ada?' }];
+
+let response = await client.messages.create({ ...params, messages });
+
+if (response.stop_reason === 'tool_use') {
+  messages.push({ role: 'assistant', content: response.content });
+
+  const hasil = response.content
+    .filter((b) => b.type === 'tool_use')
+    .map((b) => ({
+      type: 'tool_result',
+      tool_use_id: b.id,
+      content: JSON.stringify(cekStok(b.input)),
+    }));
+  messages.push({ role: 'user', content: hasil });
+
+  response = await client.messages.create({ ...params, messages });
+}
+
+for (const b of response.content) {
+  if (b.type === 'text') console.log(b.text);
+}
+```
+
+Request kedua membawa `tools` lagi dan seluruh riwayat, termasuk blok thinking dari balasan pertama. Kalau model butuh tool lebih dari sekali, `if` di atas berubah menjadi loop, dan itu topik bab [Agent Loop](../agent-loop/).
+
+<Aside type="caution">
+Memaksa model memanggil tool dengan `tool_choice` bertipe `any` atau `tool` ditolak dengan error 400 di Opus 5.5. Bawaannya `auto`, jadi model boleh menjawab langsung tanpa tool. Tulis di prompt kapan tool harus dipakai, lalu cek apakah balasannya memang berisi blok `tool_use`.
+</Aside>
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+- Baca `description` setiap tool dan cek ada kalimat yang menyebut kapan tool itu dipanggil.
+- Untuk tool dengan `strict: true`, cek setiap `input_schema` punya `required` dan `additionalProperties: false`.
+- Panggil langsung handler tool yang mengubah data dengan input ngawur, misalnya jumlah `-3` atau SKU yang nggak ada. Handler-nya harus menolak, karena schema cuma menjamin bentuk input, nggak menjamin isinya masuk akal.
+</Aside>
+
+## Ringkasan
+
+- Tool didefinisikan dengan `name`, `description`, dan `input_schema`. Model memilih tool hanya dari nama dan deskripsinya.
+- Saat butuh tool, model berhenti dengan `stop_reason: 'tool_use'` dan blok `tool_use` berisi id serta input.
+- Kodemu menyimpan balasan assistant utuh, menjalankan fungsinya, lalu mengirim `tool_result` dengan `tool_use_id` yang sama dalam pesan `user`.
+- Model nggak menjalankan apa pun sendiri. Validasi isi input tetap tugas kodemu, terutama untuk tool yang mengubah data.

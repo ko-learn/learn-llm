@@ -1,0 +1,45 @@
+---
+title: Learn LLM
+description: Materi LLM dalam bahasa Indonesia, dari token dan prediksi kata sampai API, RAG, tool calling, agent, dan evaluasi, dengan contoh JavaScript yang bisa dijalankan tanpa API key.
+template: splash
+hero:
+  tagline: Pahami cara kerja LLM dan cara membangun aplikasi di atasnya. Sebagian besar contoh bisa kamu jalankan tanpa API key.
+  actions:
+    - text: Mulai belajar
+      link: mulai/pengenalan/
+      icon: right-arrow
+    - text: Langsung ke Agent
+      link: agent/tool-calling/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Isi materi
+
+<CardGrid>
+	<Card title="Mulai" icon="rocket">
+		Apa itu LLM, hal yang bisa dan nggak bisa kamu harapkan darinya, dan cara menyiapkan Node.js buat contoh di situs ini.
+	</Card>
+	<Card title="Cara Kerja" icon="puzzle">
+		Token, cara model memilih token berikutnya, context window, dan embedding.
+	</Card>
+	<Card title="Prompting" icon="comment">
+		Menulis prompt yang jelas, meminta output terstruktur, dan mengurangi halusinasi.
+	</Card>
+	<Card title="Membangun Aplikasi" icon="laptop">
+		Memanggil API, menampilkan jawaban secara streaming, dan RAG buat menjawab dari dokumen sendiri.
+	</Card>
+	<Card title="Agent" icon="random">
+		Tool calling, loop agent, MCP, dan cara bekerja bareng coding agent.
+	</Card>
+	<Card title="Kualitas dan Biaya" icon="approve-check">
+		Mengukur kualitas jawaban dengan eval, menghitung biaya, dan menjaga aplikasi tetap aman.
+	</Card>
+</CardGrid>
+
+## Cara pakai situs ini
+
+Kebanyakan contoh di situs ini berupa program JavaScript kecil yang meniru cara kerja LLM, jadi bisa kamu jalankan tanpa API key dan tanpa biaya. Contoh yang memanggil API sungguhan diberi nama file dan dijelaskan terpisah, karena jawabannya bisa beda tiap kali dijalankan. Nama model dan harga yang disebut di sini mengikuti kondisi Desember 2026, jadi cek lagi dokumentasi resminya sebelum kamu pakai di proyek sungguhan.
+
+<LinkCard title="Bab 1: Pengenalan LLM" href="mulai/pengenalan/" description="Apa yang sebenarnya dikerjakan model bahasa, dari mana kemampuannya datang, dan apa batasannya." />

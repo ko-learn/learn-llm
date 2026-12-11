@@ -1,0 +1,89 @@
+---
+title: Pengenalan LLM
+description: Apa yang sebenarnya dikerjakan model bahasa, dari mana kemampuannya datang, dan batasan yang perlu kamu tahu sebelum memakainya.
+sidebar:
+  order: 1
+---
+
+Kamu menempelkan email panjang dari klien ke aplikasi chat, mengetik `ringkas jadi tiga poin`, dan beberapa detik kemudian ringkasannya muncul. Di balik layar, large language model (LLM) mengerjakan satu hal yang sama berulang kali: menebak potongan teks berikutnya.
+
+## Menebak kata berikutnya
+
+LLM dilatih dengan teks dalam jumlah raksasa: halaman web, buku, dokumentasi, sampai kode program. Selama pelatihan, model melihat potongan teks, menebak lanjutannya, lalu menyesuaikan angka-angka di dalamnya (parameter) setiap kali tebakannya meleset.
+
+Program di bawah meniru ide itu dalam skala super kecil. Ini mainan: ia cuma menghitung kata apa yang paling sering muncul setelah kata sebelumnya. LLM sungguhan memakai jaringan saraf dengan miliaran parameter dan memperhatikan seluruh teks sebelumnya, bukan cuma satu kata terakhir.
+
+```js
+// Autocomplete mainan: menebak kata berikutnya dari pasangan kata (bigram).
+const dataLatih = [
+  'kopi susu ada di kedai budi',
+  'teh tarik ada di kedai sari',
+  'roti bakar ada di kedai sari',
+];
+
+// Hitung berapa kali sebuah kata muncul tepat setelah kata lain.
+const setelah = new Map();
+for (const kalimat of dataLatih) {
+  const kata = kalimat.split(' ');
+  for (let i = 0; i < kata.length - 1; i++) {
+    const hitungan = setelah.get(kata[i]) ?? new Map();
+    hitungan.set(kata[i + 1], (hitungan.get(kata[i + 1]) ?? 0) + 1);
+    setelah.set(kata[i], hitungan);
+  }
+}
+
+function tebak(kata) {
+  const kandidat = [...(setelah.get(kata) ?? [])].sort((a, b) => b[1] - a[1]);
+  return kandidat.length > 0 ? kandidat[0][0] : null;
+}
+
+function lanjutkan(awal) {
+  const hasil = [awal];
+  let berikutnya = tebak(awal);
+  while (berikutnya !== null && hasil.length < 10) {
+    hasil.push(berikutnya);
+    berikutnya = tebak(berikutnya);
+  }
+  return hasil.join(' ');
+}
+
+const setelahKedai = [...setelah.get('kedai')].map(([kata, n]) => `${kata} (${n}x)`);
+console.log(`setelah "kedai": ${setelahKedai.join(', ')}`);
+console.log(lanjutkan('teh'));
+console.log(lanjutkan('kopi'));
+```
+
+```text
+setelah "kedai": budi (1x), sari (2x)
+teh tarik ada di kedai sari
+kopi susu ada di kedai sari
+```
+
+Tebakan untuk `teh` cocok dengan data. Untuk `kopi`, hasilnya `kopi susu ada di kedai sari`, padahal di data latih kopi susu cuma dijual di kedai Budi. `sari` menang karena muncul dua kali setelah `kedai`, sementara `budi` cuma sekali. Kalimatnya lancar, yakin, dan salah. LLM sungguhan jauh lebih pintar, tapi akarnya mirip: model menyusun teks yang terdengar masuk akal, dan nggak ada langkah yang mengecek kebenarannya.
+
+## Dari penebak teks ke asisten
+
+Hasil pelatihan tadi disebut base model. Ia pandai melanjutkan teks, tapi belum tentu menjawab: diberi `Pertanyaan: berapa ongkir ke Bandung?`, bisa jadi ia malah menulis tiga pertanyaan lain, karena di internet daftar pertanyaan memang sering muncul berderet.
+
+Supaya berguna sebagai asisten, model dilatih lagi dengan contoh percakapan dan umpan balik manusia tentang jawaban mana yang lebih membantu, jujur, dan aman. Dari tahap inilah model belajar mengikuti instruksi dan menolak permintaan berbahaya. Mesinnya tetap sama, menebak token berikutnya, dan bab [Token](../../cara-kerja/token/) serta [Memilih Token Berikutnya](../../cara-kerja/prediksi-token/) membedahnya lebih jauh.
+
+## Yang bisa dan belum bisa diharapkan
+
+LLM kuat di pekerjaan bahasa: meringkas, menerjemahkan, menulis ulang, mengambil data dari teks bebas, menjelaskan kode, sampai menulis draf program. Batasannya juga perlu kamu ingat sejak awal.
+
+- Pengetahuannya berhenti di data latih. Model di contoh situs ini punya knowledge cutoff Juni 2026. Kurs hari ini atau stok gudangmu baru ia ketahui kalau kamu memberikannya, atau kalau ia diberi tool seperti pencarian web.
+- Ia bisa salah dengan nada yakin, persis kayak mainan tadi. Bab [Halusinasi](../../prompting/halusinasi/) membahas cara menekan risikonya.
+- Lewat API, model nggak ingat panggilan sebelumnya. Aplikasi chat terlihat ingat karena ia mengirim ulang seluruh percakapan setiap kali kamu membalas, dan bab [Context Window](../../cara-kerja/context-window/) menjelaskan akibatnya.
+
+## Chat, API, dan coding agent
+
+Cara memakai LLM yang paling akrab tentu aplikasi chat seperti ChatGPT atau Gemini. Cara kedua lewat API: programmu mengirim request berisi nama model dan pesan, lalu mengolah jawabannya. Biayanya dihitung per token, dan dari sini kamu bisa membangun fitur sendiri, misalnya pembalas otomatis untuk ulasan toko online.
+
+Cara ketiga lewat coding agent, yang berjalan di terminal atau editor, membaca file proyekmu, menjalankan perintah, dan mengubah kode. Di baliknya, agent memanggil API model berulang kali dalam sebuah loop sampai tugasnya selesai. Situs ini fokus ke dua cara terakhir.
+
+## Ringkasan
+
+- LLM dilatih menebak token berikutnya dari teks dalam jumlah raksasa, lalu dilatih lagi supaya mengikuti instruksi dan berguna sebagai asisten.
+- Jawaban yang lancar belum tentu benar, karena model nggak punya langkah pengecekan fakta bawaan.
+- Tanpa tool, pengetahuannya berhenti di knowledge cutoff, dan lewat API ia nggak mengingat panggilan sebelumnya.
+- Aplikasi chat, API, dan coding agent memakai model yang sama dengan cara berbeda; situs ini membahas dua yang terakhir.

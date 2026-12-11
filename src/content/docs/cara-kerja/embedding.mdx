@@ -1,0 +1,121 @@
+---
+title: Embedding
+description: Cara teks diubah jadi deretan angka supaya makna yang mirip berdekatan, cara mengukur kemiripannya, dan kenapa vektor dari model berbeda nggak boleh dicampur.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Pelanggan mengetik `paket saya belum sampai`, sementara judul FAQ-mu berbunyi `Status pengiriman terlambat`. Pencarian kata kunci nggak menemukan satu kata pun yang sama, tapi pencarian berbasis embedding bisa mencocokkan keduanya.
+
+## Teks jadi vektor
+
+Model embedding mengubah sepotong teks jadi vektor, yaitu deretan angka dengan panjang tetap. Model ini dilatih supaya teks yang maknanya mirip menghasilkan vektor yang berdekatan, walaupun kata-katanya beda. Vektor sungguhan punya ratusan sampai ribuan dimensi, dan arti setiap angkanya nggak bisa dibaca manusia.
+
+Contoh di bab ini memakai vektor buatan tangan dengan empat dimensi yang artinya jelas: seberapa jauh sebuah teks membahas pengiriman, pembayaran, akun, dan produk. Nilainya ditulis manual, cuma untuk membantu membayangkan.
+
+## Cosine similarity
+
+Kedekatan dua vektor biasanya diukur dengan cosine similarity, yaitu kosinus sudut di antara keduanya. Nilainya 1 kalau arahnya sama persis dan makin kecil kalau maknanya makin jauh. Yang dihitung cuma arah, jadi panjang vektor nggak berpengaruh.
+
+```js title="cari.mjs"
+// Cosine similarity: 1 berarti searah, makin kecil makin nggak mirip.
+export function cosine(a, b) {
+  let dot = 0;
+  let kuadratA = 0;
+  let kuadratB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    kuadratA += a[i] * a[i];
+    kuadratB += b[i] * b[i];
+  }
+  return dot / (Math.sqrt(kuadratA) * Math.sqrt(kuadratB));
+}
+
+// Urutkan dokumen dari yang paling mirip dengan vektor pertanyaan.
+export function cari(vektorPertanyaan, dokumen) {
+  return dokumen
+    .map(({ judul, vektor }) => ({ judul, skor: cosine(vektorPertanyaan, vektor) }))
+    .sort((a, b) => b.skor - a.skor);
+}
+```
+
+```js
+import { cari } from './cari.mjs';
+
+// Vektor buatan tangan. Urutan dimensi: [pengiriman, pembayaran, akun, produk]
+const faq = [
+  { judul: 'Status pengiriman terlambat', vektor: [0.9, 0.1, 0.0, 0.1] },
+  { judul: 'Cara melacak nomor resi', vektor: [0.8, 0.0, 0.1, 0.0] },
+  { judul: 'Metode pembayaran yang tersedia', vektor: [0.1, 0.9, 0.1, 0.0] },
+  { judul: 'Lupa password akun', vektor: [0.0, 0.1, 0.9, 0.0] },
+  { judul: 'Panduan ukuran kaos', vektor: [0.1, 0.0, 0.0, 0.9] },
+];
+// Vektor untuk pertanyaan "paket saya belum sampai".
+const pertanyaan = [0.8, 0.0, 0.1, 0.2];
+
+for (const { judul, skor } of cari(pertanyaan, faq)) {
+  console.log(`${skor.toFixed(3)}  ${judul}`);
+}
+```
+
+```text
+0.978  Status pengiriman terlambat
+0.971  Cara melacak nomor resi
+0.346  Panduan ukuran kaos
+0.120  Lupa password akun
+0.119  Metode pembayaran yang tersedia
+```
+
+Dua FAQ soal pengiriman ada di atas dengan skor hampir 1, walaupun nggak ada kata yang sama dengan pertanyaannya. Di aplikasi sungguhan, vektor pertanyaan dan vektor FAQ sama-sama dibuat oleh model embedding. Vektor FAQ cukup dihitung sekali lalu disimpan, biasanya di vector database, sementara vektor pertanyaan dihitung setiap kali ada pertanyaan baru.
+
+## Dipakai buat apa
+
+Pencarian semantik seperti contoh tadi baru satu kegunaan. [RAG](../../membangun/rag/) (retrieval-augmented generation) juga bergantung pada embedding: potongan dokumen yang paling mirip dengan pertanyaan diambil, lalu ditempel ke prompt supaya model menjawab dari sumber itu tanpa harus membaca seluruh dokumen. Kamu juga bisa mengelompokkan ribuan ulasan pelanggan berdasarkan topik (clustering), atau menemukan tiket support yang isinya sama walaupun kalimatnya beda (deduplikasi).
+
+## Model embedding itu terpisah
+
+Embedding dibuat oleh model khusus, terpisah dari model chat. Messages API menghasilkan teks, jadi vektor datang dari model embedding tersendiri, yang biasanya disediakan layanan lain atau dijalankan sendiri.
+
+Setiap model embedding punya ruang vektornya sendiri. Dimensi ketiga di satu model nggak ada hubungannya dengan dimensi ketiga di model lain, walaupun panjang vektornya sama. Program ini mensimulasikan kesalahan yang sering terjadi: vektor FAQ masih dari model lama, sementara pertanyaan sudah memakai model baru.
+
+```js
+import { cari } from './cari.mjs';
+
+// Vektor FAQ dari model lama. Urutan dimensinya: [produk, akun, pengiriman, pembayaran]
+const faqModelLama = [
+  { judul: 'Status pengiriman terlambat', vektor: [0.1, 0.0, 0.9, 0.1] },
+  { judul: 'Cara melacak nomor resi', vektor: [0.0, 0.1, 0.8, 0.0] },
+  { judul: 'Metode pembayaran yang tersedia', vektor: [0.0, 0.1, 0.1, 0.9] },
+  { judul: 'Lupa password akun', vektor: [0.0, 0.9, 0.0, 0.1] },
+  { judul: 'Panduan ukuran kaos', vektor: [0.9, 0.0, 0.1, 0.0] },
+];
+// Pertanyaan yang sama dari model baru: [pengiriman, pembayaran, akun, produk]
+const pertanyaanModelBaru = [0.8, 0.0, 0.1, 0.2];
+
+for (const { judul, skor } of cari(pertanyaanModelBaru, faqModelLama)) {
+  console.log(`${skor.toFixed(3)}  ${judul}`);
+}
+```
+
+```text
+0.970  Panduan ukuran kaos
+0.251  Status pengiriman terlambat
+0.251  Metode pembayaran yang tersedia
+0.119  Cara melacak nomor resi
+0.027  Lupa password akun
+```
+
+Nggak ada error sama sekali. Skornya tetap terlihat meyakinkan, tapi pelanggan yang paketnya belum sampai malah disodori panduan ukuran kaos. Karena itu, simpan nama model di samping setiap vektor, dan kalau kamu ganti model embedding, hitung ulang semua vektor lama.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Saat agent membangun pencarian semantik, buka kode yang membuat embedding untuk dokumen dan untuk pertanyaan, lalu pastikan keduanya membaca nama model dari konstanta yang sama. Cek juga bahwa tabel penyimpanan vektor punya kolom nama model. Terakhir, coba satu pertanyaan yang jawabannya sudah kamu tahu, misalnya `paket saya belum sampai`, dan pastikan FAQ yang benar ada di urutan teratas.
+</Aside>
+
+## Ringkasan
+
+- Embedding mengubah teks jadi vektor, dan teks yang maknanya mirip menghasilkan vektor yang berdekatan.
+- Cosine similarity mengukur kedekatan dua vektor dari arahnya, dengan nilai 1 untuk arah yang sama persis.
+- Embedding dipakai untuk pencarian semantik, RAG, clustering, dan deduplikasi.
+- Vektor datang dari model embedding tersendiri, dan vektor dari model berbeda nggak boleh dicampur, jadi simpan nama model bersama vektornya.

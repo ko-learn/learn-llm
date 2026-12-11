@@ -1,0 +1,173 @@
+---
+title: Token
+description: Kenapa teks dipotong jadi token sebelum masuk ke model, cara kerja byte-pair encoding, dan cara menghitung token untuk model.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Minta model menghitung huruf `s` di kata `kopisusu`, dan sesekali jawabannya meleset. Penyebabnya sama dengan alasan tagihan API dihitung per token: model membaca potongan teks bernomor yang disebut token, dan huruf di dalamnya nggak pernah ia lihat langsung.
+
+## Kenapa bukan kata atau huruf
+
+Model cuma bisa mengolah angka, jadi teks dipotong dulu dan setiap potongan diberi nomor. Kalau potongannya huruf, daftar token (vocabulary) kecil, tapi satu paragraf jadi ratusan langkah yang diproses satu per satu. Kalau potongannya kata utuh, vocabulary membengkak karena `kopi`, `kopinya`, dan `ngopi` butuh nomor sendiri-sendiri, sementara typo atau nama produk baru nggak bisa ditulis sama sekali.
+
+Tokenizer modern mengambil jalan tengah: kata yang sering muncul jadi satu token, kata yang jarang dipecah, kalau perlu sampai ke level byte. Banyak tokenizer membangun potongan itu dengan teknik byte-pair encoding (BPE) atau variannya.
+
+## BPE versi mainan
+
+Mulai dari huruf tunggal, gabungkan pasangan bersebelahan yang paling sering muncul di data latih jadi token baru, lalu ulangi. Setiap penggabungan (merge) dicatat sebagai aturan, yang nanti diterapkan ke teks baru dengan urutan yang sama.
+
+```js title="bpe.mjs"
+// Tokenizer mainan: byte-pair encoding versi sederhana yang bekerja per huruf.
+const ambilKata = (teks) => teks.toLowerCase().match(/\p{L}+/gu) ?? [];
+
+// Ganti setiap pasangan a, b yang bersebelahan dengan satu token a + b.
+function gabungkan(potongan, a, b) {
+  const hasil = [];
+  for (let i = 0; i < potongan.length; i++) {
+    if (potongan[i] === a && potongan[i + 1] === b) {
+      hasil.push(a + b);
+      i++;
+    } else {
+      hasil.push(potongan[i]);
+    }
+  }
+  return hasil;
+}
+
+// Cari pasangan bersebelahan yang paling sering muncul, gabungkan, ulangi.
+export function latih(teks, jumlahMerge, cetak = false) {
+  let semua = ambilKata(teks).map((kata) => [...kata]);
+  const aturan = [];
+  for (let langkah = 1; langkah <= jumlahMerge; langkah++) {
+    const hitungan = new Map();
+    for (const potongan of semua) {
+      for (let i = 0; i < potongan.length - 1; i++) {
+        const pasangan = potongan[i] + ' ' + potongan[i + 1];
+        hitungan.set(pasangan, (hitungan.get(pasangan) ?? 0) + 1);
+      }
+    }
+    let terbaik = null;
+    for (const [pasangan, n] of hitungan) {
+      if (!terbaik || n > terbaik[1]) terbaik = [pasangan, n];
+    }
+    if (!terbaik) break;
+    const [a, b] = terbaik[0].split(' ');
+    aturan.push([a, b]);
+    semua = semua.map((potongan) => gabungkan(potongan, a, b));
+    if (cetak) console.log(`merge ${langkah}: ${a} + ${b} -> ${a + b} (${terbaik[1]} kali)`);
+  }
+  return aturan;
+}
+
+// Pecah teks baru dengan menerapkan aturan merge sesuai urutan saat dilatih.
+export function tokenisasi(teks, aturan) {
+  return ambilKata(teks).flatMap((kata) => {
+    let potongan = [...kata];
+    for (const [a, b] of aturan) potongan = gabungkan(potongan, a, b);
+    return potongan;
+  });
+}
+
+// Huruf tunggal memakai kode ASCII-nya, token hasil merge bernomor mulai 256.
+export function keNomor(token, aturan) {
+  const nomor = new Map(aturan.map(([a, b], i) => [a + b, 256 + i]));
+  return token.map((t) => (t.length === 1 ? t.charCodeAt(0) : nomor.get(t)));
+}
+```
+
+Latih dengan daftar menu kedai kopi, cukup lima merge:
+
+```js
+import { latih, tokenisasi, keNomor } from './bpe.mjs';
+
+const dataLatih = 'kopi susu, kopi hitam, es kopi susu, kopi susu gula aren, susu cokelat, kopi tubruk, kopi pandan';
+const aturan = latih(dataLatih, 5, true);
+
+for (const kata of ['kopi', 'kopisusu', 'susunya', 'pesanan']) {
+  const token = tokenisasi(kata, aturan);
+  console.log(`${kata} -> ${token.join(' | ')} -> [${keNomor(token, aturan).join(', ')}]`);
+}
+```
+
+```text
+merge 1: s + u -> su (8 kali)
+merge 2: k + o -> ko (6 kali)
+merge 3: ko + p -> kop (6 kali)
+merge 4: kop + i -> kopi (6 kali)
+merge 5: su + su -> susu (4 kali)
+kopi -> kopi -> [259]
+kopisusu -> kopi | susu -> [259, 260]
+susunya -> susu | n | y | a -> [260, 110, 121, 97]
+pesanan -> p | e | s | a | n | a | n -> [112, 101, 115, 97, 110, 97, 110]
+```
+
+`kopi` dan `susu` jadi token utuh karena sering muncul, `susunya` jadi `susu` plus tiga huruf, dan `pesanan` yang nggak ada di data tetap terpecah per huruf. Model sendiri cuma menerima deret nomor di kolom terakhir. Tokenizer sungguhan bekerja di level byte, ikut memotong spasi dan tanda baca, dan vocabulary-nya berisi puluhan ribu token atau lebih.
+
+## Bahasa Indonesia sering lebih boros
+
+Merge yang terbentuk bergantung pada data latih tokenizer. Program ini melatih tokenizer mainan tadi dengan data yang kebanyakan berbahasa Inggris, lalu memecah dua kalimat yang artinya mirip.
+
+```js
+import { latih, tokenisasi } from './bpe.mjs';
+
+// Data latih kebanyakan berbahasa Inggris, cuma satu baris bahasa Indonesia.
+const dataLatih = [
+  'your order has been shipped. your order will arrive tomorrow.',
+  'thank you for your order. your payment has been received.',
+  'the order has been packed and shipped.',
+  'pesanan kamu sudah dibayar. pesanan sudah dikemas.',
+].join(' ');
+const aturan = latih(dataLatih, 35);
+
+for (const kalimat of ['your order has been shipped', 'pesanan kamu sudah dikirim']) {
+  const token = tokenisasi(kalimat, aturan);
+  console.log(`${token.length} token: ${token.join(' | ')}`);
+}
+```
+
+```text
+5 token: your | order | has | been | shipped
+12 token: pesanan | k | a | m | u | sudah | di | k | i | r | i | m
+```
+
+Kalimat Inggris cukup lima token. Kalimat Indonesia butuh dua belas, karena `kamu` cuma muncul sekali di data dan `dikirim` belum pernah sama sekali. Di banyak tokenizer sungguhan, teks bahasa Indonesia juga cenderung butuh lebih banyak token daripada terjemahan Inggrisnya, dengan selisih yang beda-beda per model. Biaya per kalimat ikut naik, dan context window lebih cepat penuh. Angka dan kode juga punya pola sendiri: nomor resi yang panjang bisa jadi beberapa token, dan spasi indentasi di kode ikut dihitung.
+
+## Kenapa model susah menghitung huruf
+
+Di output pertama, `kopisusu` sampai ke model sebagai `[259, 260]`. Untuk menghitung huruf `s` di dalamnya, model harus sudah hafal ejaan kedua token itu dari pelatihan, karena hurufnya sendiri nggak pernah ia lihat. Begitu juga saat diminta membalik kata atau menghitung panjang teks. Model terbaru sering menjawab benar, tapi untuk hasil yang harus pasti, seperti validasi panjang username, pakai kode biasa.
+
+## Menghitung token sungguhan
+
+Tokenizer setiap model berbeda, dan API model menyediakan endpoint untuk menghitung token tanpa menjalankan model:
+
+```js title="hitung-token.js"
+import Anthropic from '@anthropic-ai/sdk';
+
+const client = new Anthropic();
+
+const kalimat = ['your order has been shipped', 'pesanan kamu sudah dikirim'];
+for (const teks of kalimat) {
+  const hasil = await client.messages.countTokens({
+    model: 'nama-model',
+    messages: [{ role: 'user', content: teks }],
+  });
+  console.log(`${hasil.input_tokens} token: ${teks}`);
+}
+```
+
+Pakai nama model yang sama dengan yang nanti kamu panggil, karena hitungannya bisa beda antarmodel. Jangan memakai tokenizer model lain seperti `tiktoken` milik OpenAI: hitungannya lebih kecil dari hitungan tokenizer model, apalagi untuk kode dan teks non-Inggris. Setelah panggilan sungguhan, response dari `client.messages.create()` juga membawa `usage.input_tokens` dan `usage.output_tokens`.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Untuk kode penghitung token buatan agent, jalankan `git grep -n -E "tiktoken|gpt-tokenizer"`, yang hasilnya harus kosong. Lalu cocokkan `model` di setiap panggilan `countTokens` dengan `model` di `messages.create` yang biayanya dihitung.
+</Aside>
+
+## Ringkasan
+
+- Model membaca token, yaitu potongan teks bernomor, dan nggak melihat huruf di dalamnya.
+- BPE membangun vocabulary dengan menggabungkan pasangan yang paling sering muncul di data latih.
+- Teks yang jarang muncul di data latih tokenizer butuh lebih banyak token, jadi biaya dan pemakaian context window ikut naik.
+- Tugas level huruf yang hasilnya harus pasti lebih aman dikerjakan dengan kode.
+- Hitung token model dengan `client.messages.countTokens()` dan model yang sama, jangan dengan tokenizer model lain.

@@ -1,0 +1,192 @@
+---
+title: Memilih Token Berikutnya
+description: Cara model mengubah skor jadi peluang, memilih token dengan greedy atau sampling, dan apa yang bisa kamu atur di API model.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Kirim prompt yang sama dua kali, dan jawabannya bisa beda. Penyebabnya ada di cara token berikutnya dipilih: model menghitung peluang untuk banyak kandidat, lalu salah satunya diundi.
+
+## Dari skor ke peluang
+
+Di setiap langkah, model memberi skor ke setiap token di vocabulary. Skor mentah ini disebut logit, dan angkanya bisa berapa saja. Fungsi softmax mengubahnya jadi peluang: setiap skor dijadikan eksponen lalu dibagi totalnya, jadi hasilnya positif semua dan jumlahnya 100%.
+
+Contoh di bab ini memakai teks `Kopi paling enak diminum saat` dengan lima kandidat dan logit karangan sendiri. Fungsi-fungsinya disimpan di satu file supaya bisa dipakai ulang.
+
+```js title="sampling.mjs"
+// Ubah skor (logit) jadi peluang. Temperature membagi skor sebelum dihitung.
+export function softmax(logit, temperature = 1) {
+  const skor = logit.map((x) => x / temperature);
+  const maks = Math.max(...skor);
+  const eksp = skor.map((x) => Math.exp(x - maks));
+  const total = eksp.reduce((a, b) => a + b, 0);
+  return eksp.map((x) => x / total);
+}
+
+// Generator angka acak dengan seed (mulberry32), biar hasilnya bisa diulang.
+export function acakDenganSeed(seed) {
+  return function () {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Ambil satu indeks sesuai peluangnya.
+export function sampel(peluang, acak) {
+  let r = acak();
+  for (let i = 0; i < peluang.length; i++) {
+    r -= peluang[i];
+    if (r < 0) return i;
+  }
+  return peluang.length - 1;
+}
+```
+
+```js
+import { softmax } from './sampling.mjs';
+
+const kandidat = ['pagi', 'hujan', 'santai', 'malam', 'begadang'];
+const logit = [3.1, 2.6, 2.2, 1.4, 0.3];
+
+const peluang = softmax(logit);
+kandidat.forEach((k, i) => {
+  console.log(`${k.padEnd(9)} logit ${logit[i].toFixed(1)}  peluang ${(peluang[i] * 100).toFixed(1)}%`);
+});
+```
+
+```text
+pagi      logit 3.1  peluang 44.3%
+hujan     logit 2.6  peluang 26.9%
+santai    logit 2.2  peluang 18.0%
+malam     logit 1.4  peluang 8.1%
+begadang  logit 0.3  peluang 2.7%
+```
+
+Selisih logit setengah poin antara `pagi` dan `hujan` berubah jadi selisih peluang yang lumayan, karena eksponen memperbesar perbedaan. Model sungguhan menghitung ini untuk seluruh vocabulary di setiap langkah.
+
+## Greedy atau sampling
+
+Greedy selalu mengambil kandidat dengan peluang terbesar. Sampling mengundi sesuai peluang, jadi `pagi` keluar kira-kira 44 dari 100 kali dan `begadang` sekitar 3 kali.
+
+```js
+import { softmax, acakDenganSeed, sampel } from './sampling.mjs';
+
+const kandidat = ['pagi', 'hujan', 'santai', 'malam', 'begadang'];
+const peluang = softmax([3.1, 2.6, 2.2, 1.4, 0.3]);
+
+const terbesar = kandidat[peluang.indexOf(Math.max(...peluang))];
+console.log(`greedy  : ${Array(8).fill(terbesar).join(' ')}`);
+
+const acak = acakDenganSeed(17);
+const hasil = Array.from({ length: 8 }, () => kandidat[sampel(peluang, acak)]);
+console.log(`sampling: ${hasil.join(' ')}`);
+```
+
+```text
+greedy  : pagi pagi pagi pagi pagi pagi pagi pagi
+sampling: hujan pagi hujan pagi pagi santai pagi hujan
+```
+
+Greedy konsisten, tapi untuk teks panjang hasilnya cenderung datar dan mudah terjebak mengulang frasa yang sama. Sampling memberi variasi, dan inilah sebab prompt yang sama bisa menghasilkan jawaban berbeda. Seed di contoh ini cuma supaya hasilnya bisa diulang.
+
+## Temperature
+
+Temperature membagi setiap logit sebelum softmax. Nilai di bawah 1 memperlebar jarak antarskor, jadi kandidat teratas makin dominan. Nilai di atas 1 merapatkannya, jadi kandidat yang tadinya jarang ikut kebagian. Ketiga baris sampel di bawah memakai seed yang sama, jadi perbedaannya murni karena temperature.
+
+```js
+import { softmax, acakDenganSeed, sampel } from './sampling.mjs';
+
+const kandidat = ['pagi', 'hujan', 'santai', 'malam', 'begadang'];
+const logit = [3.1, 2.6, 2.2, 1.4, 0.3];
+
+for (const temperature of [0.5, 1, 2]) {
+  const peluang = softmax(logit, temperature);
+  const baris = kandidat.map((k, i) => `${k} ${(peluang[i] * 100).toFixed(1)}%`);
+  const acak = acakDenganSeed(225);
+  const contoh = Array.from({ length: 6 }, () => kandidat[sampel(peluang, acak)]);
+  console.log(`T=${temperature}: ${baris.join(', ')}`);
+  console.log(`  sampel: ${contoh.join(' ')}`);
+}
+```
+
+```text
+T=0.5: pagi 63.7%, hujan 23.4%, santai 10.5%, malam 2.1%, begadang 0.2%
+  sampel: pagi pagi pagi hujan pagi hujan
+T=1: pagi 44.3%, hujan 26.9%, santai 18.0%, malam 8.1%, begadang 2.7%
+  sampel: pagi pagi hujan santai pagi santai
+T=2: pagi 32.4%, hujan 25.2%, santai 20.6%, malam 13.8%, begadang 8.0%
+  sampel: pagi hujan hujan santai hujan malam
+```
+
+Di `T=0.5`, `pagi` menang empat dari enam kali. Di `T=2`, `malam` mulai ikut muncul. Temperature rendah cocok untuk tugas yang jawabannya harus stabil, seperti mengambil data dari teks. Temperature tinggi memberi variasi untuk brainstorming, dengan risiko jawaban makin melantur.
+
+## Top-k, top-p, dan satu token per langkah
+
+Ada dua cara lain untuk membatasi undian. Top-k cuma menyisakan k kandidat teratas, sementara top-p menyisakan kandidat teratas sampai peluang totalnya mencapai p. Keduanya membuang ekor panjang token yang peluangnya kecil satu per satu, tapi kalau dijumlah bisa lumayan.
+
+```js
+import { softmax } from './sampling.mjs';
+
+const kandidat = ['pagi', 'hujan', 'santai', 'malam', 'begadang'];
+const peluang = softmax([3.1, 2.6, 2.2, 1.4, 0.3]);
+const urut = kandidat.map((k, i) => [k, peluang[i]]).sort((a, b) => b[1] - a[1]);
+
+console.log(`top-k=2  : ${urut.slice(0, 2).map(([k]) => k).join(', ')}`);
+
+let total = 0;
+const sisa = [];
+for (const [k, p] of urut) {
+  sisa.push(k);
+  total += p;
+  if (total >= 0.9) break;
+}
+console.log(`top-p=0.9: ${sisa.join(', ')} (total ${(total * 100).toFixed(1)}%)`);
+```
+
+```text
+top-k=2  : pagi, hujan
+top-p=0.9: pagi, hujan, santai, malam (total 97.3%)
+```
+
+Setelah satu token terpilih, token itu ditempel ke teks, lalu seluruh proses diulang untuk token berikutnya sampai model menghasilkan token penanda selesai atau batas `max_tokens` tercapai. Jawaban 300 token berarti 300 langkah seperti tadi. Karena setiap pilihan ikut menentukan langkah berikutnya, satu undian yang beda di awal bisa membawa jawaban ke arah yang jauh berbeda.
+
+## Di API model
+
+Model terbaru nggak menerima `temperature`, `top_p`, dan `top_k` sama sekali: request yang menyertakan salah satunya, berapa pun nilainya, gagal dengan error 400. Pengaturan yang tersedia justru `effort`, yaitu seberapa dalam model berpikir sebelum menjawab: `low`, `medium` (bawaan), `high`, `xhigh`, atau `max`. Di Opus 5.5 proses berpikir ini selalu aktif dan token-nya ditagih sebagai output, jadi effort rendah lebih cepat dan murah, sementara effort tinggi lebih teliti untuk tugas sulit.
+
+```js title="lanjutkan.js"
+import Anthropic from '@anthropic-ai/sdk';
+
+const client = new Anthropic();
+
+const response = await client.messages.create({
+  model: 'nama-model',
+  max_tokens: 16000,
+  // Jangan kirim temperature, top_p, atau top_k: model ini menolaknya dengan error 400.
+  output_config: { effort: 'low' },
+  messages: [
+    { role: 'user', content: 'Lanjutkan dengan tiga kata saja: Kopi paling enak diminum saat' },
+  ],
+});
+
+for (const block of response.content) {
+  if (block.type === 'text') console.log(block.text);
+}
+```
+
+Jalankan dua kali, dan jawabannya bisa berbeda. Kalau programmu butuh hasil yang konsisten, andalkan instruksi yang jelas dan validasi hasilnya, seperti di bab [Output Terstruktur](../../prompting/output-terstruktur/).
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Coding agent kadang menambahkan `temperature: 0.7` karena kebiasaan dari contoh lama. Setelah agent menulis kode yang memanggil model, jalankan `git grep -n -E "temperature|top_p|top_k"`. Kalau ada yang ikut dikirim ke `messages.create` untuk `nama-model`, hapus, lalu atur kedalaman jawaban lewat `output_config.effort`.
+</Aside>
+
+## Ringkasan
+
+- Model memberi skor (logit) ke setiap token, dan softmax mengubahnya jadi peluang.
+- Greedy selalu memilih token teratas, sementara sampling mengundi sesuai peluang, jadi prompt yang sama bisa menghasilkan jawaban berbeda.
+- Temperature, top-k, dan top-p mengubah bentuk undian, dan teks dibangun satu token per langkah dalam sebuah loop.
+- Model contoh menolak request yang membawa salah satu dari ketiga parameter itu; `effort` yang dipakai untuk menukar kedalaman dengan kecepatan dan biaya.

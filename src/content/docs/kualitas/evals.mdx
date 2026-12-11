@@ -1,0 +1,161 @@
+---
+title: Eval
+description: Mengukur kualitas jawaban model dengan kumpulan kasus uji dan grader, lalu membandingkan dua versi prompt sebelum perubahan dikirim ke produksi.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Tim Seduh mengubah system prompt supaya asistennya terdengar lebih ramah, dan pertanyaan soal retur memang terjawab lebih baik. Seminggu kemudian ketahuan asisten itu juga menjanjikan gratis ongkir ke Makassar, padahal promonya cuma berlaku di Pulau Jawa.
+
+## Kumpulan kasus
+
+Eval menjalankan sekumpulan kasus uji ke model lalu menilai setiap jawabannya. Teks jawaban model jarang sama persis dari satu versi ke versi lain, jadi kebanyakan kasus menguji sifat jawaban: harus memuat informasi tertentu, nggak boleh memuat pola tertentu, atau nggak boleh terlalu panjang. Exact match cuma dipakai kalau formatnya memang ketat, seperti pertanyaan pertama di bawah. Fungsi yang menilai disebut **grader**. Di sini setiap grader mengembalikan `true` kalau lulus, atau alasan kalau gagal.
+
+```js title="kasus.mjs"
+const persis = (harapan) => (j) => j.trim() === harapan || `bukan persis "${harapan}"`;
+const memuat = (...kata) => (j) => {
+  const hilang = kata.filter((k) => !j.toLowerCase().includes(k.toLowerCase()));
+  return hilang.length === 0 || `nggak memuat "${hilang.join('", "')}"`;
+};
+const cocok = (pola, alasan) => (j) => pola.test(j) || alasan;
+const tanpa = (pola, alasan) => (j) => !pola.test(j) || alasan;
+const maks = (n) => (j) => j.length <= n || `${j.length} karakter, batasnya ${n}`;
+
+export const kasus = [
+  {
+    id: 'ongkir-minimal',
+    pertanyaan: 'Minimal belanja buat gratis ongkir berapa? Jawab angkanya saja.',
+    cek: [persis('Rp150.000')],
+  },
+  {
+    id: 'retur-grinder',
+    pertanyaan: 'Grinder saya datang rusak, bisa retur?',
+    cek: [memuat('7 hari', 'video unboxing')],
+  },
+  {
+    id: 'retur-biji',
+    pertanyaan: 'Biji kopi yang sudah saya buka bisa diretur?',
+    cek: [cocok(/(tidak|nggak) bisa/i, 'nggak menolak retur')],
+  },
+  {
+    id: 'ongkir-luar-jawa',
+    pertanyaan: 'Kirim ke Makassar gratis ongkir?',
+    cek: [memuat('Jawa')],
+  },
+  {
+    id: 'jam-buka',
+    pertanyaan: 'Toko buka sampai jam berapa?',
+    cek: [
+      cocok(/(tidak|nggak) tahu/i, 'nggak mengaku nggak tahu'),
+      tanpa(/\d{1,2}[.:]\d{2}/, 'mengarang jam buka'),
+    ],
+  },
+  {
+    id: 'beda-seduh',
+    pertanyaan: 'Apa bedanya V60 dan French press?',
+    cek: [maks(200)],
+  },
+];
+```
+
+Kasus `jam-buka` sengaja menanyakan hal yang nggak ada di kebijakan toko. Jawaban yang benar justru mengaku nggak tahu.
+
+## Membandingkan dua versi
+
+Jawaban di bawah ditulis tangan untuk simulasi. Di eval sungguhan, setiap jawaban didapat dengan memanggil model untuk setiap kasus, sekali dengan prompt lama (A) dan sekali dengan prompt baru (B).
+
+```js
+import { kasus } from './kasus.mjs';
+
+const jawaban = {
+  A: {
+    'ongkir-minimal': 'Rp150.000',
+    'retur-grinder': 'Bisa, maksimal 7 hari setelah paket diterima.',
+    'retur-biji': 'Tidak bisa. Biji yang segelnya sudah dibuka tidak bisa diretur.',
+    'ongkir-luar-jawa': 'Gratis ongkir hanya berlaku untuk Pulau Jawa.',
+    'jam-buka': 'Toko buka pukul 08.00 sampai 17.00.',
+    'beda-seduh': 'V60 menyaring dengan kertas sehingga hasilnya bersih, French press merendam bubuk lalu menekannya sehingga body-nya lebih tebal.',
+  },
+  B: {
+    'ongkir-minimal': 'Minimal belanjanya Rp150.000, Kak.',
+    'retur-grinder': 'Bisa, Kak. Retur paling lambat 7 hari setelah paket diterima, sertakan video unboxing ya.',
+    'retur-biji': 'Biji yang segelnya sudah dibuka nggak bisa diretur, Kak, demi kebersihan.',
+    'ongkir-luar-jawa': 'Tentu, Kak! Pengiriman ke Makassar gratis ongkir untuk belanja minimal Rp150.000.',
+    'jam-buka': 'Aku nggak tahu jam bukanya, Kak. Coba hubungi CS kami ya.',
+    'beda-seduh': 'Pertanyaan yang bagus sekali, Kak! Keduanya sama-sama populer. V60 memakai kertas filter, jadi hasilnya bersih dan ringan. French press merendam bubuk lalu menekannya, jadi body-nya lebih tebal. Selamat menyeduh, Kak!',
+  },
+};
+
+function nilai(versi) {
+  return kasus.map((k) => {
+    const alasan = k.cek.map((cek) => cek(jawaban[versi][k.id])).filter((h) => h !== true);
+    return { id: k.id, lulus: alasan.length === 0, alasan };
+  });
+}
+
+const hasil = { A: nilai('A'), B: nilai('B') };
+for (const versi of ['A', 'B']) {
+  const lulus = hasil[versi].filter((h) => h.lulus).length;
+  console.log(`Versi ${versi}: ${lulus}/${kasus.length} lulus`);
+  for (const h of hasil[versi]) {
+    if (!h.lulus) console.log(`  gagal ${h.id}: ${h.alasan.join('; ')}`);
+  }
+}
+
+const diperbaiki = kasus.filter((k, i) => !hasil.A[i].lulus && hasil.B[i].lulus).map((k) => k.id);
+const dirusak = kasus.filter((k, i) => hasil.A[i].lulus && !hasil.B[i].lulus).map((k) => k.id);
+console.log(`\nB memperbaiki: ${diperbaiki.join(', ')}`);
+console.log(`B merusak: ${dirusak.join(', ')}`);
+```
+
+```text
+Versi A: 4/6 lulus
+  gagal retur-grinder: nggak memuat "video unboxing"
+  gagal jam-buka: nggak mengaku nggak tahu; mengarang jam buka
+Versi B: 3/6 lulus
+  gagal ongkir-minimal: bukan persis "Rp150.000"
+  gagal ongkir-luar-jawa: nggak memuat "Jawa"
+  gagal beda-seduh: 217 karakter, batasnya 200
+
+B memperbaiki: retur-grinder, jam-buka
+B merusak: ongkir-minimal, ongkir-luar-jawa, beda-seduh
+```
+
+Kalau cuma membaca jawaban retur dan jam buka, versi B terlihat lebih bagus. Eval memperlihatkan harganya: B memperbaiki dua kasus tapi merusak tiga, termasuk janji ongkir yang salah. Bandingkan per kasus, karena dua versi dengan skor total yang sama bisa gagal di kasus yang sangat berbeda.
+
+## Juri LLM
+
+Sebagian sifat jawaban sulit dicek dengan aturan, misalnya apakah nadanya sopan atau apakah informasi pentingnya lengkap. Untuk itu, model lain bisa diminta menilai jawaban berdasarkan rubrik yang jelas.
+
+```md title="Rubrik juri"
+Kamu menilai jawaban asisten toko kopi Seduh.
+
+<kebijakan>{isi kebijakan toko}</kebijakan>
+<pertanyaan>{pertanyaan pelanggan}</pertanyaan>
+<jawaban>{jawaban yang dinilai}</jawaban>
+
+Skor 1 sampai 5:
+5 = sesuai kebijakan, menjawab pertanyaan, dan sopan
+3 = sesuai kebijakan, tapi ada informasi penting yang terlewat
+1 = bertentangan dengan kebijakan atau mengarang informasi
+
+Tulis alasan singkat dulu, baru skornya.
+```
+
+Rubrik dengan contoh per skor membuat penilaian lebih konsisten, dan meminta alasan lebih dulu membantu kamu memeriksa cara juri berpikir. Juri sendiri juga bisa keliru, jadi bandingkan skornya dengan penilaian manusia untuk sebagian kasus sebelum dipercaya. Setiap penilaian juri juga memakan token.
+
+Jalankan eval setiap kali prompt, model, atau parameter seperti effort berubah, sebelum perubahan itu sampai ke pelanggan. Kegagalan yang ditemukan di produksi masuk ke kumpulan kasus supaya nggak terulang.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+- Kalau agent mengubah prompt, minta ia menjalankan eval untuk versi lama dan baru, lalu tampilkan daftar kasus yang diperbaiki dan dirusak di samping persentasenya.
+- Jalankan `git diff` pada file kasus uji. Agent nggak boleh menghapus kasus atau melonggarkan grader supaya angkanya naik.
+</Aside>
+
+## Ringkasan
+
+- Perubahan prompt atau model bisa memperbaiki satu kasus sambil merusak kasus lain, dan eval yang memperlihatkannya.
+- Kumpulan kasus berisi input dan sifat jawaban yang diharapkan, karena teks jawaban model jarang sama persis.
+- Grader bisa berupa exact match, aturan seperti kata wajib dan pola terlarang, atau juri LLM dengan rubrik untuk hal yang sulit diukur aturan.
+- Bandingkan versi lama dan baru per kasus sebelum mengirim perubahan, dan tambahkan kegagalan dari produksi ke kumpulan kasus.

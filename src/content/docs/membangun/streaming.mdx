@@ -1,0 +1,197 @@
+---
+title: Streaming
+description: Menampilkan jawaban model sepotong demi sepotong lewat streaming, dari urutan event SSE sampai helper SDK dan cara merender teksnya di UI.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Seorang pelanggan Seduh minta panduan lengkap menyeduh V60, dan model butuh setengah menit untuk menulis jawabannya. Tanpa streaming, selama itu dia cuma melihat ikon loading berputar.
+
+## Kenapa streaming
+
+Dengan streaming, API mengirim jawaban sepotong demi sepotong selagi model menulisnya, jadi kalimat pertama sudah tampil jauh sebelum kalimat terakhir selesai. Untuk jawaban panjang, streaming juga lebih aman. Koneksi yang lama diam tanpa data bisa diputus jaringan, dan SDK resmi bahkan menolak request non-streaming dengan `max_tokens` besar yang diperkirakan berjalan lebih dari sekitar 10 menit. Patokannya: input atau output panjang, atau `max_tokens` besar, berarti pakai streaming.
+
+## Event demi event
+
+Stream dikirim dalam format Server-Sent Events (SSE). Setiap event berisi baris `event:` untuk jenisnya dan baris `data:` berisi JSON, dipisahkan baris kosong. Program di bawah membaca contoh stream untuk pertanyaan soal suhu air seduh. Supaya pendek, contoh ini nggak memuat blok thinking. Kalau model berpikir dulu, blok itu datang lebih awal di `index` 0 dan teks jawaban menyusul di blok berikutnya.
+
+```js
+// Contoh stream mentah (disingkat)
+const mentah = `event: message_start
+data: {"type":"message_start","message":{"id":"msg_01Seduh","type":"message","role":"assistant","model":"nama-model","content":[],"usage":{"input_tokens":31}}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+
+event: ping
+data: {"type":"ping"}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Sekitar 90"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" sampai 94 derajat"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" Celsius. Kalau air baru mendidih,"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" diamkan 30 detik dulu."}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":24}}
+
+event: message_stop
+data: {"type":"message_stop"}`;
+
+let teks = '';
+let stopReason;
+let inputTokens;
+let outputTokens;
+
+for (const potongan of mentah.split('\n\n')) {
+  const [barisEvent, barisData] = potongan.split('\n');
+  const jenis = barisEvent.replace('event: ', '');
+  const data = JSON.parse(barisData.replace('data: ', ''));
+
+  if (jenis === 'message_start') inputTokens = data.message.usage.input_tokens;
+  if (jenis === 'message_delta') {
+    stopReason = data.delta.stop_reason;
+    outputTokens = data.usage.output_tokens;
+  }
+
+  if (jenis === 'content_block_delta' && data.delta.type === 'text_delta') {
+    teks += data.delta.text;
+    console.log(`${jenis}  ${JSON.stringify(data.delta.text)}`);
+  } else {
+    console.log(jenis);
+  }
+}
+
+console.log('\nTeks:', teks);
+console.log(`stop_reason: ${stopReason}, input: ${inputTokens} token, output: ${outputTokens} token`);
+```
+
+```text
+message_start
+content_block_start
+ping
+content_block_delta  "Sekitar 90"
+content_block_delta  " sampai 94 derajat"
+content_block_delta  " Celsius. Kalau air baru mendidih,"
+content_block_delta  " diamkan 30 detik dulu."
+content_block_stop
+message_delta
+message_stop
+
+Teks: Sekitar 90 sampai 94 derajat Celsius. Kalau air baru mendidih, diamkan 30 detik dulu.
+stop_reason: end_turn, input: 31 token, output: 24 token
+```
+
+Token input sudah diketahui sejak `message_start`, tapi `stop_reason` dan token output baru datang di `message_delta`, menjelang akhir. Event yang nggak kamu butuhkan, seperti `ping`, cukup dilewati.
+
+## Helper dari SDK
+
+Di aplikasi sungguhan kamu nggak perlu mem-parse SSE sendiri. `client.messages.stream()` mengurus koneksi dan merakit event tadi menjadi pesan.
+
+```js title="stream.js"
+import Anthropic from '@anthropic-ai/sdk';
+
+const client = new Anthropic();
+
+const stream = client.messages.stream({
+  model: 'nama-model',
+  max_tokens: 64000,
+  messages: [{ role: 'user', content: 'Tulis panduan lengkap menyeduh V60 untuk pemula.' }],
+});
+
+// Setiap potongan teks langsung ditulis ke terminal
+stream.on('text', (potongan) => process.stdout.write(potongan));
+
+try {
+  const pesan = await stream.finalMessage();
+  console.log(`\n\nstop_reason: ${pesan.stop_reason}, output: ${pesan.usage.output_tokens} token`);
+} catch (err) {
+  if (err instanceof Anthropic.APIError) {
+    console.error(`\nStream terputus: ${err.message}`);
+  } else {
+    throw err;
+  }
+}
+```
+
+Event `text` memberi potongan teks satu per satu. `finalMessage()` menunggu stream selesai lalu mengembalikan pesan utuh, sama bentuknya dengan hasil `messages.create()`. Request yang di-stream boleh memakai `max_tokens` besar seperti 64000 di sini. Kalau cuma butuh event mentahnya, `messages.create()` dengan `stream: true` mengembalikan async iterable yang lebih hemat memori karena nggak merakit pesan akhir.
+
+## Menampilkan di UI
+
+Kalau Opus 5.5 berpikir dulu, isi thinking-nya kosong secara bawaan, jadi dari sisi pelanggan stream terlihat seperti jeda panjang sebelum teks pertama. Tampilkan indikator "sedang berpikir" sampai potongan pertama tiba. Setelah teks mengalir, jangan memperbarui DOM untuk setiap potongan. Kumpulkan dulu di buffer, lalu render paling sering tiap 100 ms. Waktu tiba di simulasi ini karangan, tapi polanya sama.
+
+```js
+// Potongan teks dari stream dan waktu tibanya (ms sejak request dikirim)
+const potongan = [
+  [3200, 'Resep V60'],
+  [3240, ' untuk 15 gram'],
+  [3270, ' kopi:'],
+  [3330, '\n1. Bilas'],
+  [3360, ' kertas filter'],
+  [3420, ' dengan air panas.'],
+  [3460, '\n2. Tuang'],
+  [3490, ' 250 ml air'],
+  [3530, ' bertahap.'],
+];
+const SELESAI = 3550; // message_stop tiba
+
+const JEDA = 100; // render paling sering tiap 100 ms
+let buffer = '';
+let renderTerakhir = -Infinity;
+let jumlahRender = 0;
+
+function render(waktu) {
+  console.log(`${String(waktu).padStart(4)} ms  render ${JSON.stringify(buffer)}`);
+  buffer = '';
+  renderTerakhir = waktu;
+  jumlahRender++;
+}
+
+console.log('   0 ms  tampilkan "Sedang berpikir..."');
+for (const [waktu, teks] of potongan) {
+  buffer += teks;
+  if (waktu - renderTerakhir >= JEDA) render(waktu);
+}
+if (buffer) render(SELESAI);
+
+console.log(`${potongan.length} potongan, ${jumlahRender} kali render`);
+```
+
+```text
+   0 ms  tampilkan "Sedang berpikir..."
+3200 ms  render "Resep V60"
+3330 ms  render " untuk 15 gram kopi:\n1. Bilas"
+3460 ms  render " kertas filter dengan air panas.\n2. Tuang"
+3550 ms  render " 250 ml air bertahap."
+9 potongan, 4 kali render
+```
+
+Sembilan potongan cukup dirender empat kali, dan sisa buffer dikirim saat `message_stop`. Untuk tombol Berhenti, panggil `stream.abort()`.
+
+<Aside type="caution">
+Error yang muncul setelah stream berjalan nggak dicoba ulang oleh SDK. Di TypeScript error itu datang sebagai `APIError` umum, bahkan kalau penyebabnya rate limit, jadi tangkap sendiri seperti di `stream.js`. Biarkan teks yang sudah tampil, tandai jawabannya belum lengkap, dan sediakan tombol coba lagi.
+</Aside>
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+- Jalankan `grep -rn "max_tokens" src/` dan cek setiap request dengan angka besar memakai `messages.stream`.
+- Cek `finalMessage()` di-await di dalam `try`, tanpa dibungkus `new Promise` buatan sendiri.
+- Kirim satu pertanyaan panjang lewat aplikasinya. Indikator berpikir harus muncul lebih dulu, lalu teks bertambah sedikit demi sedikit.
+</Aside>
+
+## Ringkasan
+
+- Streaming mengirim jawaban sepotong demi sepotong, jadi teks pertama tampil lebih cepat dan request panjang nggak menggantung tanpa data.
+- Urutannya `message_start`, lalu per blok `content_block_start`, delta, dan `content_block_stop`, ditutup `message_delta` (berisi `stop_reason` dan token output) dan `message_stop`.
+- `client.messages.stream()` memberi event `text` untuk potongan teks dan `finalMessage()` untuk pesan utuhnya.
+- Di UI, tampilkan indikator berpikir sampai teks pertama tiba, render lewat buffer, dan tangani sendiri error yang muncul di tengah stream.

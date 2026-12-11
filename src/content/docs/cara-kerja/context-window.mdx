@@ -1,0 +1,153 @@
+---
+title: Context Window
+description: Apa saja yang memakan ruang di context window, kenapa riwayat percakapan dikirim ulang, dan cara memangkasnya supaya tetap muat.
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Chatbot yang tadinya lancar tiba-tiba lupa nomor pesanan yang kamu sebut di awal percakapan. Sering kali penyebabnya context window, yaitu batas jumlah token yang bisa dibaca model dalam satu request, dan cara aplikasinya menyiasati batas itu.
+
+## Semua masuk hitungan
+
+Context window menampung semua yang dikirim dalam satu request: system prompt, definisi tool, riwayat percakapan, dan dokumen yang kamu lampirkan, ditambah output yang sedang ditulis model. Model contoh menerima sampai 1 juta token, dengan output paling banyak 128 ribu token. Kedengarannya lega, sampai kamu menghitung isinya:
+
+```js
+const jendela = 1_000_000;
+const isiRequest = [
+  ['system prompt', 1_800],
+  ['definisi tool', 4_200],
+  ['riwayat percakapan', 96_000],
+  ['20 dokumen kontrak', 610_000],
+  ['max_tokens (jatah output)', 64_000],
+];
+
+// Format angka dengan titik ribuan, misalnya 610000 jadi 610.000.
+const ribuan = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+let total = 0;
+for (const [bagian, token] of isiRequest) {
+  total += token;
+  console.log(`${bagian.padEnd(26)} ${ribuan(token).padStart(9)}`);
+}
+console.log(`${'total'.padEnd(26)} ${ribuan(total).padStart(9)}`);
+console.log(`sisa ruang: ${ribuan(jendela - total)} token`);
+```
+
+```text
+system prompt                  1.800
+definisi tool                  4.200
+riwayat percakapan            96.000
+20 dokumen kontrak           610.000
+max_tokens (jatah output)     64.000
+total                        776.000
+sisa ruang: 224.000 token
+```
+
+Masih muat, tapi sepuluh kontrak tambahan sudah cukup untuk melewati batas. Request yang input-nya terlalu panjang langsung ditolak dengan error 400 yang pesannya menyebut `prompt is too long`. Kalau input muat tapi ruang sisanya habis saat model menulis, jawabannya terpotong dengan `stop_reason` bernilai `model_context_window_exceeded`.
+
+## API nggak menyimpan percakapan
+
+Secara bawaan, Messages API nggak mengingat apa pun di antara dua panggilan. Aplikasi chat terlihat ingat karena setiap kali kamu membalas, ia mengirim ulang system prompt dan seluruh riwayat, ditambah pesan barumu. Akibatnya input membesar di setiap giliran, dan semuanya ditagih lagi.
+
+```js
+const systemPrompt = 500;
+// Perkiraan token per giliran: [pesan user, balasan model].
+const giliran = [
+  [40, 320],
+  [55, 410],
+  [30, 280],
+  [60, 450],
+  [35, 300],
+];
+
+let riwayat = 0;
+let totalInput = 0;
+giliran.forEach(([user, model], i) => {
+  const input = systemPrompt + riwayat + user;
+  totalInput += input;
+  console.log(`giliran ${i + 1}: input ${input} token`);
+  riwayat += user + model;
+});
+console.log(`total input yang ditagih: ${totalInput} token`);
+```
+
+```text
+giliran 1: input 540 token
+giliran 2: input 915 token
+giliran 3: input 1355 token
+giliran 4: input 1695 token
+giliran 5: input 2180 token
+total input yang ditagih: 6685 token
+```
+
+Pesan terakhir cuma 35 token, tapi input di giliran kelima sudah 2180 token. Kalau ada dokumen besar di awal percakapan, dokumen itu ikut dibayar di setiap giliran.
+
+## Memangkas riwayat lama
+
+Cara paling sederhana supaya tetap muat: ambil pesan dari yang terbaru, mundur selama total token-nya masih di bawah anggaran. Program ini memperkirakan token dengan membagi jumlah karakter dengan 4. Itu cuma perkiraan kasar, karena hitungan yang sebenarnya datang dari tokenizer model, misalnya lewat `countTokens` di bab [Token](../token/).
+
+```js
+// Perkiraan kasar: sekitar 4 karakter per token.
+const perkiraanToken = (teks) => Math.ceil(teks.length / 4);
+
+const riwayat = [
+  { role: 'user', content: 'Halo, saya mau tanya soal pesanan nomor 88123.' },
+  { role: 'assistant', content: 'Pesanan 88123 berisi dua kantong kopi arabika dan sedang dikemas.' },
+  { role: 'user', content: 'Bisa ganti alamat pengiriman ke kantor saya?' },
+  { role: 'assistant', content: 'Bisa. Tolong kirim alamat lengkap kantornya, termasuk kode pos.' },
+  { role: 'user', content: 'Jalan Merdeka 10, Bandung 40111.' },
+  { role: 'assistant', content: 'Alamat sudah diganti. Paket diperkirakan tiba hari Kamis.' },
+  { role: 'user', content: 'Kalau Kamis saya nggak di kantor, paketnya bagaimana?' },
+];
+
+function pangkas(pesan, anggaran) {
+  const hasil = [];
+  let terpakai = 0;
+  // Mulai dari pesan terbaru, mundur selama masih muat.
+  for (let i = pesan.length - 1; i >= 0; i--) {
+    const token = perkiraanToken(pesan[i].content);
+    if (terpakai + token > anggaran) break;
+    hasil.unshift(pesan[i]);
+    terpakai += token;
+  }
+  // Pesan pertama yang dikirim ke Messages API harus dari user.
+  while (hasil.length > 0 && hasil[0].role !== 'user') {
+    terpakai -= perkiraanToken(hasil.shift().content);
+  }
+  return { hasil, terpakai };
+}
+
+const { hasil, terpakai } = pangkas(riwayat, 60);
+console.log(`${hasil.length} dari ${riwayat.length} pesan, sekitar ${terpakai} token`);
+for (const p of hasil) {
+  console.log(`${p.role.padEnd(9)} ~${String(perkiraanToken(p.content)).padEnd(3)} ${p.content}`);
+}
+```
+
+```text
+3 dari 7 pesan, sekitar 37 token
+user      ~8   Jalan Merdeka 10, Bandung 40111.
+assistant ~15  Alamat sudah diganti. Paket diperkirakan tiba hari Kamis.
+user      ~14  Kalau Kamis saya nggak di kantor, paketnya bagaimana?
+```
+
+Pesan asisten yang meminta alamat lengkap sebenarnya masih muat, tapi ikut dibuang karena pesan pertama yang dikirim harus dari `user`. Masalah yang lebih serius: nomor pesanan 88123 hilang, jadi model nggak tahu lagi pesanan mana yang dibahas. Fakta penting seperti itu sebaiknya disimpan di tempat yang nggak ikut dipangkas, misalnya system prompt, atau pesan-pesan lama diganti dengan ringkasan singkat.
+
+## Panjang ada harganya
+
+Dengan harga input Opus 5.5 $4 per sejuta token, sepuluh pertanyaan tentang dokumen 600 ribu token berarti 6 juta token input, sekitar $24, belum termasuk output. Kalau dokumen yang sama dipakai berulang kali, [prompt caching](../../kualitas/biaya-keamanan/) bisa memangkas biaya itu. Input panjang juga lebih lambat, karena model harus membaca semuanya sebelum token pertama jawaban muncul.
+
+Ada juga soal mutu. Untuk input panjang, taruh dokumen di bagian atas dan instruksi atau pertanyaanmu di bagian akhir, dan tulis instruksi penting dengan jelas. Instruksi yang terselip di tengah dokumen panjang lebih gampang terlewat. Kalau percakapan memang harus panjang, API model punya fitur compaction (masih beta) yang meringkas konteks lama di sisi server.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Saat agent membuat fitur chat, buka baris yang menyusun array `messages` sebelum `messages.create` dan pastikan ada pemangkasan berdasarkan anggaran token. Cek juga bahwa pesan pertama hasil pangkasan selalu ber-`role` `user`, dan fakta penting seperti nomor pesanan disimpan di system prompt, jangan cuma di pesan lama.
+</Aside>
+
+## Ringkasan
+
+- Context window menampung system prompt, definisi tool, riwayat, dokumen, dan output. Model contoh menerima sampai 1 juta token.
+- Messages API secara bawaan nggak menyimpan percakapan, jadi riwayat dikirim dan ditagih ulang di setiap giliran.
+- Pangkas riwayat mulai dari pesan terlama, pastikan pesan pertama dari `user`, dan simpan fakta penting di tempat yang nggak ikut terbuang.
+- Input panjang lebih mahal dan lebih lambat. Taruh dokumen di atas, dan instruksi yang jelas di akhir.
