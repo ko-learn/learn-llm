@@ -11,7 +11,7 @@ Kebijakan retur, pengiriman, dan garansi Seduh tersimpan di beberapa dokumen int
 
 ## Chunk dan vektor
 
-RAG (retrieval-augmented generation) menambal kekurangan itu: cari potongan dokumen yang relevan, tempel di prompt, lalu minta model menjawab dari situ. Dokumen dipecah dulu menjadi potongan kecil yang disebut **chunk**, di sini satu paragraf per chunk, lalu setiap chunk diubah menjadi vektor. Sistem sungguhan memakai model [embedding](../../cara-kerja/embedding/). Modul di bawah cuma menghitung kata (bag-of-words) supaya bisa jalan tanpa API.
+RAG (retrieval-augmented generation) menambal kekurangan itu: cari potongan dokumen yang relevan, tempel di prompt, lalu minta model menjawab dari situ. Dokumen dipecah dulu menjadi potongan kecil yang disebut **chunk**, di sini satu paragraf per chunk, lalu setiap chunk diubah menjadi vektor. Sistem sungguhan memakai model [embedding](../../how-it-works/embedding/). Modul di bawah cuma menghitung kata (bag-of-words) supaya bisa jalan tanpa API.
 
 ```js title="documents.mjs"
 // Seduh shop policy. Each paragraph becomes one chunk.
@@ -164,7 +164,7 @@ If the answer is not in the documents, say you do not know and suggest contactin
 Question: My grinder arrived damaged. Can I return it?
 ```
 
-Instruksi "hanya dari dokumen" menahan model supaya nggak menambal dengan pengetahuan umum. Id dalam kurung siku memudahkan kamu mengecek setiap klaim, dan izin menjawab "nggak tahu" mengurangi jawaban karangan (lihat [Halusinasi](../../prompting/halusinasi/)). Prompt ini dikirim sebagai pesan `user` seperti di bab [Memanggil API](../api-dasar/).
+Instruksi "hanya dari dokumen" menahan model supaya nggak menambal dengan pengetahuan umum. Id dalam kurung siku memudahkan kamu mengecek setiap klaim, dan izin menjawab "nggak tahu" mengurangi jawaban karangan (lihat [Halusinasi](../../prompting/hallucination/)). Prompt ini dikirim sebagai pesan `user` seperti di bab [Memanggil API](../api-basics/).
 
 ## Saat RAG meleset
 
@@ -185,7 +185,7 @@ Results: []
 
 Maknanya sama persis, tapi nggak ada satu kata pun yang cocok, jadi hasilnya kosong. Model embedding sungguhan mengerti bahwa mill mirip grinder, walaupun tetap bisa meleset. Dua kegagalan lain juga sering terjadi: chunk yang memotong aturan di tengah sehingga syaratnya tercecer, dan dokumen basi karena index nggak diperbarui setelah kebijakan berubah. Untuk kasus terakhir, model akan menjawab dengan yakin dari aturan lama.
 
-Untuk dokumen sedikit, RAG malah bisa jadi beban. Context window Opus 5.5 per Desember 2026 sebesar 1 juta token, jadi kebijakan Seduh bisa dikirim utuh di setiap request dengan prompt caching supaya bagian yang berulang lebih murah (lihat [Biaya dan Keamanan](../../kualitas/biaya-keamanan/)). RAG baru sepadan saat dokumennya terlalu banyak untuk dikirim semua.
+Untuk dokumen sedikit, RAG malah bisa jadi beban. Context window Opus 5.5 per Desember 2026 sebesar 1 juta token, jadi kebijakan Seduh bisa dikirim utuh di setiap request dengan prompt caching supaya bagian yang berulang lebih murah (lihat [Biaya dan Keamanan](../../quality/cost-security/)). RAG baru sepadan saat dokumennya terlalu banyak untuk dikirim semua.
 
 <Aside type="tip" title="Kalau dikerjakan AI agent">
 - Minta agent mencetak prompt final untuk satu pertanyaan uji. Cek chunk yang masuk memang relevan dan instruksi "hanya dari dokumen" ikut terkirim.

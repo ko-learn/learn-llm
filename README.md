@@ -22,12 +22,12 @@ The lessons are located in `src/content/docs/`, with one folder per section:
 
 | Folder | Topics |
 |---|---|
-| `mulai/` | Introduction, setup |
-| `cara-kerja/` | Tokens, next-token prediction, context windows, embeddings |
+| `getting-started/` | Introduction, setup |
+| `how-it-works/` | Tokens, next-token prediction, context windows, embeddings |
 | `prompting/` | Prompt basics, structured output, hallucinations |
-| `membangun/` | Calling the API, streaming, retrieval-augmented generation |
+| `building/` | Calling the API, streaming, retrieval-augmented generation |
 | `agent/` | Tool calling, agent loops, MCP, coding agents |
-| `kualitas/` | Evaluations, cost and security |
+| `quality/` | Evaluations, cost and security |
 
 The order of chapters in the sidebar is controlled by `sidebar.order` in each file's frontmatter.
 

@@ -65,15 +65,15 @@ Tebakan untuk `pulled` cocok dengan data. Untuk `milk`, hasilnya `milk coffee is
 
 Hasil pelatihan tadi disebut base model. Ia pandai melanjutkan teks, tapi belum tentu menjawab: diberi `Question: how much is shipping to Bandung?`, bisa jadi ia malah menulis tiga pertanyaan lain, karena di internet daftar pertanyaan memang sering muncul berderet.
 
-Supaya berguna sebagai asisten, model dilatih lagi dengan contoh percakapan dan umpan balik manusia tentang jawaban mana yang lebih membantu, jujur, dan aman. Dari tahap inilah model belajar mengikuti instruksi dan menolak permintaan berbahaya. Mesinnya tetap sama, menebak token berikutnya, dan bab [Token](../../cara-kerja/token/) serta [Memilih Token Berikutnya](../../cara-kerja/prediksi-token/) membedahnya lebih jauh.
+Supaya berguna sebagai asisten, model dilatih lagi dengan contoh percakapan dan umpan balik manusia tentang jawaban mana yang lebih membantu, jujur, dan aman. Dari tahap inilah model belajar mengikuti instruksi dan menolak permintaan berbahaya. Mesinnya tetap sama, menebak token berikutnya, dan bab [Token](../../how-it-works/token/) serta [Memilih Token Berikutnya](../../how-it-works/token-prediction/) membedahnya lebih jauh.
 
 ## Yang bisa dan belum bisa diharapkan
 
 LLM kuat di pekerjaan bahasa: meringkas, menerjemahkan, menulis ulang, mengambil data dari teks bebas, menjelaskan kode, sampai menulis draf program. Batasannya juga perlu kamu ingat sejak awal.
 
 - Pengetahuannya berhenti di data latih. Model di contoh situs ini punya knowledge cutoff Juni 2026. Kurs hari ini atau stok gudangmu baru ia ketahui kalau kamu memberikannya, atau kalau ia diberi tool seperti pencarian web.
-- Ia bisa salah dengan nada yakin, persis kayak mainan tadi. Bab [Halusinasi](../../prompting/halusinasi/) membahas cara menekan risikonya.
-- Lewat API, model nggak ingat panggilan sebelumnya. Aplikasi chat terlihat ingat karena ia mengirim ulang seluruh percakapan setiap kali kamu membalas, dan bab [Context Window](../../cara-kerja/context-window/) menjelaskan akibatnya.
+- Ia bisa salah dengan nada yakin, persis kayak mainan tadi. Bab [Halusinasi](../../prompting/hallucination/) membahas cara menekan risikonya.
+- Lewat API, model nggak ingat panggilan sebelumnya. Aplikasi chat terlihat ingat karena ia mengirim ulang seluruh percakapan setiap kali kamu membalas, dan bab [Context Window](../../how-it-works/context-window/) menjelaskan akibatnya.
 
 ## Chat, API, dan coding agent
 

@@ -31,7 +31,7 @@ for (const block of response.content) {
 }
 ```
 
-`new Anthropic()` mengambil kredensial dari `ant auth login` atau `ANTHROPIC_API_KEY` (lihat [Persiapan](../../mulai/persiapan/)), jadi key nggak pernah ditulis di kode. Angka `max_tokens` membatasi seluruh output, termasuk token thinking, jadi jangan dipasang terlalu kecil.
+`new Anthropic()` mengambil kredensial dari `ant auth login` atau `ANTHROPIC_API_KEY` (lihat [Persiapan](../../getting-started/setup/)), jadi key nggak pernah ditulis di kode. Angka `max_tokens` membatasi seluruh output, termasuk token thinking, jadi jangan dipasang terlalu kecil.
 
 ## Membaca respons
 
@@ -106,7 +106,7 @@ Output: 214 tokens = $0.004280
 Total : $0.004432, or $4.43 per 1,000 questions
 ```
 
-Output menyumbang hampir seluruh biaya walaupun jawabannya pendek. Cara menekannya dibahas di bab [Biaya dan Keamanan](../../kualitas/biaya-keamanan/).
+Output menyumbang hampir seluruh biaya walaupun jawabannya pendek. Cara menekannya dibahas di bab [Biaya dan Keamanan](../../quality/cost-security/).
 
 ## Riwayat percakapan
 
@@ -141,7 +141,7 @@ Full history: For Gayo brewed with a V60, choose a medium-fine grind, roughly th
 Number of messages sent: 3
 ```
 
-Di kode sungguhan, simpan jawaban model ke riwayat sebagai `{ role: 'assistant', content: response.content }`. Kirim balik blok-bloknya apa adanya, termasuk blok thinking, karena riwayat yang diubah bisa membuat request ditolak. Riwayat yang terus bertambah juga membuat token input membengkak di setiap giliran, seperti dihitung di bab [Context Window](../../cara-kerja/context-window/).
+Di kode sungguhan, simpan jawaban model ke riwayat sebagai `{ role: 'assistant', content: response.content }`. Kirim balik blok-bloknya apa adanya, termasuk blok thinking, karena riwayat yang diubah bisa membuat request ditolak. Riwayat yang terus bertambah juga membuat token input membengkak di setiap giliran, seperti dihitung di bab [Context Window](../../how-it-works/context-window/).
 
 ## Cek stop_reason dulu
 
@@ -179,7 +179,7 @@ refusal    [refused: cyber] Sorry, I cannot help with this request.
 tool_use   [tool_use not handled yet]
 ```
 
-Jawaban yang terpotong jangan ditampilkan seolah lengkap. Naikkan `max_tokens`, atau pakai [streaming](../../membangun/streaming/) untuk jawaban yang panjang.
+Jawaban yang terpotong jangan ditampilkan seolah lengkap. Naikkan `max_tokens`, atau pakai [streaming](../../building/streaming/) untuk jawaban yang panjang.
 
 ## Saat request gagal
 
@@ -213,7 +213,7 @@ try {
 ```
 
 <Aside type="caution">
-Contoh kode lama sering mengirim `temperature`, `top_p`, `top_k`, atau mengisi awal jawaban assistant (prefill). Opus 5.5 menolak semuanya dengan error 400 (lihat [Memilih Token Berikutnya](../../cara-kerja/prediksi-token/)). Kedalaman berpikir diatur lewat `output_config: { effort: 'low' }` sampai `'max'`, sementara bentuk jawaban diatur lewat instruksi di prompt.
+Contoh kode lama sering mengirim `temperature`, `top_p`, `top_k`, atau mengisi awal jawaban assistant (prefill). Opus 5.5 menolak semuanya dengan error 400 (lihat [Memilih Token Berikutnya](../../how-it-works/token-prediction/)). Kedalaman berpikir diatur lewat `output_config: { effort: 'low' }` sampai `'max'`, sementara bentuk jawaban diatur lewat instruksi di prompt.
 </Aside>
 
 <Aside type="tip" title="Kalau dikerjakan AI agent">

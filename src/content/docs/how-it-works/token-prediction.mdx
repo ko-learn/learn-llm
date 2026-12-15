@@ -178,7 +178,7 @@ for (const block of response.content) {
 }
 ```
 
-Jalankan dua kali, dan jawabannya bisa berbeda. Kalau programmu butuh hasil yang konsisten, andalkan instruksi yang jelas dan validasi hasilnya, seperti di bab [Output Terstruktur](../../prompting/output-terstruktur/).
+Jalankan dua kali, dan jawabannya bisa berbeda. Kalau programmu butuh hasil yang konsisten, andalkan instruksi yang jelas dan validasi hasilnya, seperti di bab [Output Terstruktur](../../prompting/structured-output/).
 
 <Aside type="tip" title="Kalau dikerjakan AI agent">
 Coding agent kadang menambahkan `temperature: 0.7` karena kebiasaan dari contoh lama. Setelah agent menulis kode yang memanggil model, jalankan `git grep -n -E "temperature|top_p|top_k"`. Kalau ada yang ikut dikirim ke `messages.create` untuk `nama-model`, hapus, lalu atur kedalaman jawaban lewat `output_config.effort`.
