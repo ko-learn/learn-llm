@@ -174,16 +174,13 @@ import { Icon } from '@astrojs/starlight/components';
 
 ## Seperti ini isi babnya
 
-Tiap bab berisi contoh yang bisa kamu jalankan, lengkap dengan output.
+Tiap bab berisi contoh yang bisa dijalankan, lengkap dengan output.
 
-<ul class="sample-points">
-<li><Icon name="approve-check" /><div><strong>Dicek otomatis</strong><span>Output di halaman sama dengan hasil asli.</span></div></li>
-<li><Icon name="rocket" /><div><strong>Catatan untuk AI agent</strong><span>Hal konkret yang perlu kamu periksa.</span></div></li>
-</ul>
+<a class="sample-link" href="building/rag/">Dari bab RAG</a>
 
 </div>
 
-<div class="hero-term"><div class="hero-term__bar"><i></i><i></i><i></i><span>example.mjs</span></div><pre>{"import { search, vector } from './documents.mjs';\n\nconst question = 'The mill I bought is faulty, I want to give it back.';\nconsole.log('Keywords:', [...vector(question).keys()].join(', '));\nconsole.log('Results:', search(question));"}</pre><pre>{"Keywords: mill, bought, faulty, want, give, back\nResults: []"}</pre><a class="hero-term__link" href="building/rag/">Dari bab RAG</a></div>
+<div class="hero-term"><div class="hero-term__bar"><span>example.mjs</span></div><pre>{"import { search, vector } from './documents.mjs';\n\nconst question = 'The mill I bought is faulty, I want to give it back.';\nconsole.log('Keywords:', [...vector(question).keys()].join(', '));\nconsole.log('Results:', search(question));"}</pre><pre>{"Keywords: mill, bought, faulty, want, give, back\nResults: []"}</pre></div>
 
 </div>
 
