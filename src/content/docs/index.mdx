@@ -13,7 +13,7 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
 
 ## Isi materi
 
@@ -38,8 +38,90 @@ import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 	</Card>
 </CardGrid>
 
+## Setelah belajar di sini
+
+- Menjelaskan apa yang sebenarnya dilakukan model bahasa: token, prediksi, dan context window.
+- Menulis prompt yang jelas dan memeriksa hasilnya supaya nggak termakan halusinasi.
+- Memanggil API, mengalirkan jawaban, dan membangun pencarian dokumen dengan RAG.
+- Membuat agent dengan tool calling dan mengukur kualitasnya lewat eval.
+
+## Jalur belajar
+
+Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberapa bab, jadi bisa dicicil.
+
+<Steps>
+
+1. Mulai dari gambaran besar di [Pengenalan](getting-started/introduction/), lalu pahami [Token](how-it-works/token/).
+2. Lihat bagaimana model memilih kata di [Prediksi Token](how-it-works/token-prediction/) dan batas ingatannya di [Context Window](how-it-works/context-window/).
+3. Belajar [Prompt Dasar](prompting/prompt-basics/) dan [Output Terstruktur](prompting/structured-output/).
+4. Bangun aplikasi lewat [API Dasar](building/api-basics/) dan [RAG](building/rag/).
+5. Naik ke [Tool Calling](agent/tool-calling/), [Agent Loop](agent/agent-loop/), dan [Evals](quality/evals/).
+
+</Steps>
+
+## Semua bab
+
+### Mulai
+
+- [Pengenalan LLM](getting-started/introduction/): Apa yang sebenarnya dikerjakan model bahasa, dari mana kemampuannya datang, dan batasan yang perlu kamu tahu sebelum memakainya.
+- [Persiapan](getting-started/setup/): Menyiapkan Node.js dan folder latihan, lalu login ke API model atau memasang API key tanpa menaruhnya di kode dan Git.
+
+### Cara Kerja
+
+- [Token](how-it-works/token/): Kenapa teks dipotong jadi token sebelum masuk ke model, cara kerja byte-pair encoding, dan cara menghitung token untuk model.
+- [Memilih Token Berikutnya](how-it-works/token-prediction/): Cara model mengubah skor jadi peluang, memilih token dengan greedy atau sampling, dan apa yang bisa kamu atur di API model.
+- [Context Window](how-it-works/context-window/): Apa saja yang memakan ruang di context window, kenapa riwayat percakapan dikirim ulang, dan cara memangkasnya supaya tetap muat.
+- [Embedding](how-it-works/embedding/): Cara teks diubah jadi deretan angka supaya makna yang mirip berdekatan, cara mengukur kemiripannya, dan kenapa vektor dari model berbeda nggak boleh dicampur.
+
+### Prompting
+
+- [Dasar Menulis Prompt](prompting/prompt-basics/): Menulis prompt yang menyebut tujuan, pembaca, konteks, dan bentuk output, memisahkan instruksi dari data, dan memakai system prompt.
+- [Output Terstruktur](prompting/structured-output/): Meminta jawaban model dalam bentuk JSON, memvalidasinya, dan memakai fitur structured outputs di API model supaya bentuknya selalu sesuai skema.
+- [Halusinasi](prompting/hallucination/): Kenapa model bisa menjawab dengan lancar tapi salah, dan cara menekan risikonya dengan sumber, kutipan, pengecekan kode, tool, dan manusia.
+
+### Membangun Aplikasi
+
+- [Memanggil API](building/api-basics/): Bentuk request dan respons Messages API, cara mengambil teks dan menghitung biaya dari usage, serta menangani stop_reason dan error.
+- [Streaming](building/streaming/): Menampilkan jawaban model sepotong demi sepotong lewat streaming, dari urutan event SSE sampai helper SDK dan cara merender teksnya di UI.
+- [RAG](building/rag/): Membuat model menjawab dari dokumenmu sendiri dengan RAG, mulai dari memecah dokumen, mengambil chunk yang relevan, sampai menyusun prompt yang menyebut sumber.
+
+### Agent
+
+- [Tool Calling](agent/tool-calling/): Cara model meminta kodemu menjalankan fungsi lewat blok tool_use, dan cara mengirim hasilnya kembali sebagai tool_result.
+- [Agent Loop](agent/agent-loop/): Agent sebagai loop yang memanggil model dan menjalankan tool sampai tugas selesai, lengkap dengan batas langkah, error yang bisa dipulihkan, dan tool paralel.
+- [MCP](agent/mcp/): Model Context Protocol sebagai cara standar menghubungkan tool dan data ke aplikasi AI, dari pesan JSON-RPC-nya sampai pemasangan di coding agent.
+- [Bekerja Bareng Coding Agent](agent/coding-agent/): Memberi tugas ke coding agent dengan instruksi proyek dan kriteria selesai yang jelas, lalu memeriksa hasilnya sendiri dengan git dan test.
+
+### Kualitas dan Biaya
+
+- [Eval](quality/evals/): Mengukur kualitas jawaban model dengan kumpulan kasus uji dan grader, lalu membandingkan dua versi prompt sebelum perubahan dikirim ke produksi.
+- [Biaya dan Keamanan](quality/cost-security/): Menghitung dan menekan biaya API dengan prompt caching dan pilihan model, serta dasar keamanan aplikasi LLM dari prompt injection sampai output yang belum tepercaya.
+
 ## Cara pakai situs ini
 
 Kebanyakan contoh di situs ini berupa program JavaScript kecil yang meniru cara kerja LLM, jadi bisa kamu jalankan tanpa API key dan tanpa biaya. Contoh yang memanggil API sungguhan diberi nama file dan dijelaskan terpisah, karena jawabannya bisa beda tiap kali dijalankan. Nama model dan harga yang disebut di sini mengikuti kondisi Desember 2026, jadi cek lagi dokumentasi resminya sebelum kamu pakai di proyek sungguhan.
+
+## Pertanyaan umum
+
+<details>
+<summary>Perlu API key?</summary>
+
+Nggak untuk sebagian besar contoh. Programnya meniru perilaku model, jadi kamu bisa menjalankannya tanpa akun apa pun. Contoh yang memanggil API sungguhan diberi tanda khusus.
+
+</details>
+
+<details>
+<summary>Perlu paham matematika?</summary>
+
+Nggak. Konsep seperti embedding dan softmax dijelaskan lewat program kecil, bukan rumus panjang.
+
+</details>
+
+<details>
+<summary>Apa isinya cepat basi?</summary>
+
+Model dan harga memang berubah. Karena itu angka yang mudah berubah diberi tanggal, dan konsep intinya dipilih yang awet.
+
+</details>
 
 <LinkCard title="Bab 1: Pengenalan LLM" href="getting-started/introduction/" description="Apa yang sebenarnya dikerjakan model bahasa, dari mana kemampuannya datang, dan apa batasannya." />
