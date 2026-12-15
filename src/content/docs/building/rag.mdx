@@ -9,6 +9,10 @@ import { Aside } from '@astrojs/starlight/components';
 
 Kebijakan retur, pengiriman, dan garansi Seduh tersimpan di beberapa dokumen internal yang nggak pernah dibaca model. Jadi saat ada yang bertanya apakah grinder yang rusak saat tiba boleh diretur, model cuma bisa menebak, dan tebakannya bisa terdengar sangat meyakinkan.
 
+![Alur RAG](../../../assets/diagrams/rag-flow.svg)
+
+Gambar: [Turtlecrown](https://commons.wikimedia.org/wiki/File:RAG_diagram.svg), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
 ## Chunk dan vektor
 
 RAG (retrieval-augmented generation) menambal kekurangan itu: cari potongan dokumen yang relevan, tempel di prompt, lalu minta model menjawab dari situ. Dokumen dipecah dulu menjadi potongan kecil yang disebut **chunk**, di sini satu paragraf per chunk, lalu setiap chunk diubah menjadi vektor. Sistem sungguhan memakai model [embedding](../../how-it-works/embedding/). Modul di bawah cuma menghitung kata (bag-of-words) supaya bisa jalan tanpa API.
