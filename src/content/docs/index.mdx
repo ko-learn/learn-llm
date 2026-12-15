@@ -16,7 +16,7 @@ hero:
       variant: minimal
 ---
 
-import { LinkCard, Steps } from '@astrojs/starlight/components';
+import { Icon } from '@astrojs/starlight/components';
 
 <div class="home-stats">
 	<div><strong>18</strong><span>bab pendek</span></div>
@@ -185,96 +185,51 @@ Tiap bab pendek dan berisi contoh yang bisa kamu jalankan sendiri, lengkap denga
 
 </div>
 
-<div class="home-split">
-
-<section>
-
 ## Cocok untuk siapa
 
-- Developer yang ingin membuat aplikasi dengan LLM, bukan cuma memakai chatbot.
-- Kamu yang ingin tahu kenapa model bisa salah dan mengarang jawaban.
-- Siapa pun yang mau merancang agent, RAG, dan evaluasi dengan benar.
-
-</section>
-
-<section>
-
-## Sebelum mulai
-
-- Bisa membaca JavaScript dasar, karena contoh memakai Node.js 22 atau yang lebih baru.
-- Akses ke API model baru dibutuhkan saat kamu memanggil model sungguhan.
-- Latar belakang machine learning nggak diperlukan.
-
-</section>
-
+<div class="fit">
+<div><Icon name="open-book" /><strong>Cocok untuk</strong><ul><li>Developer yang ingin membangun aplikasi LLM</li><li>Yang ingin tahu kenapa model mengarang</li><li>Yang merancang agent, RAG, dan eval</li></ul></div>
+<div><Icon name="setting" /><strong>Perlu disiapkan</strong><ul><li>JavaScript dasar dan Node.js 22 ke atas</li><li>API key hanya untuk contoh API sungguhan</li><li>Latar belakang machine learning belum wajib</li></ul></div>
+<div><Icon name="approve-check" /><strong>Setelah selesai</strong><ul><li>Paham token dan context window</li><li>Menulis prompt dan memanggil API</li><li>Membangun RAG, agent, dan eval</li></ul></div>
 </div>
-
-<div class="home-path">
 
 ## Jalur belajar
 
-Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberapa bab, jadi bisa dicicil.
+<ol class="path">
+<li><strong>Mulai</strong><span><a href="getting-started/introduction/">Pengenalan</a><a href="how-it-works/token/">Token</a></span></li>
+<li><strong>Cara Kerja</strong><span><a href="how-it-works/token-prediction/">Prediksi Token</a><a href="how-it-works/context-window/">Context Window</a></span></li>
+<li><strong>Prompting</strong><span><a href="prompting/prompt-basics/">Prompt Dasar</a><a href="prompting/structured-output/">Output Terstruktur</a></span></li>
+<li><strong>Membangun Aplikasi</strong><span><a href="building/api-basics/">API Dasar</a><a href="building/rag/">RAG</a></span></li>
+<li><strong>Agent</strong><span><a href="agent/tool-calling/">Tool Calling</a><a href="agent/agent-loop/">Agent Loop</a><a href="quality/evals/">Evals</a></span></li>
+</ol>
 
-<Steps>
+## Cara belajar di sini
 
-1. Mulai dari gambaran besar di [Pengenalan](getting-started/introduction/), lalu pahami [Token](how-it-works/token/).
-2. Lihat bagaimana model memilih kata di [Prediksi Token](how-it-works/token-prediction/) dan batas ingatannya di [Context Window](how-it-works/context-window/).
-3. Belajar [Prompt Dasar](prompting/prompt-basics/) dan [Output Terstruktur](prompting/structured-output/).
-4. Bangun aplikasi lewat [API Dasar](building/api-basics/) dan [RAG](building/rag/).
-5. Naik ke [Tool Calling](agent/tool-calling/), [Agent Loop](agent/agent-loop/), dan [Evals](quality/evals/).
-
-</Steps>
-
-</div>
-
-<div class="home-split">
-
-<section>
-
-## Setelah belajar di sini
-
-- Menjelaskan apa yang sebenarnya dilakukan model bahasa: token, prediksi, dan context window.
-- Menulis prompt yang jelas dan memeriksa hasilnya supaya nggak termakan halusinasi.
-- Memanggil API, mengalirkan jawaban, dan membangun pencarian dokumen dengan RAG.
-- Membuat agent dengan tool calling dan mengukur kualitasnya lewat eval.
-
-</section>
-
-<section>
-
-## Cara pakai situs ini
-
-Kebanyakan contoh di situs ini berupa program JavaScript kecil yang meniru cara kerja LLM, jadi bisa kamu jalankan tanpa API key dan tanpa biaya. Contoh yang memanggil API sungguhan diberi nama file dan dijelaskan terpisah, karena jawabannya bisa beda tiap kali dijalankan. Nama model dan harga yang disebut di sini mengikuti kondisi Desember 2026, jadi cek lagi dokumentasi resminya sebelum kamu pakai di proyek sungguhan.
-
-</section>
-
+<div class="how">
+<div><Icon name="document" /><strong>Bab pendek</strong><span>Rata-rata 3 menit per bab</span></div>
+<div><Icon name="laptop" /><strong>Bisa dicoba</strong><span>Contoh jalan di komputermu</span></div>
+<div><Icon name="approve-check" /><strong>Output dicek</strong><span>Cocokkan hasil baris demi baris</span></div>
+<div><Icon name="star" /><strong>Progres tersimpan</strong><span>Centang bab di browsermu</span></div>
 </div>
 
 ## Pertanyaan umum
 
-<div class="home-faq">
-
+<div class="faq">
 <details>
 <summary>Perlu API key?</summary>
-
-Nggak untuk sebagian besar contoh. Programnya meniru perilaku model, jadi kamu bisa menjalankannya tanpa akun apa pun. Contoh yang memanggil API sungguhan diberi tanda khusus.
-
+<p>Sebagian besar contoh jalan tanpa akun apa pun.</p>
 </details>
-
 <details>
 <summary>Perlu paham matematika?</summary>
-
-Nggak. Konsep seperti embedding dan softmax dijelaskan lewat program kecil, bukan rumus panjang.
-
+<p>Konsepnya dijelaskan lewat program kecil, bukan rumus panjang.</p>
 </details>
-
 <details>
 <summary>Apa isinya cepat basi?</summary>
-
-Model dan harga memang berubah. Karena itu angka yang mudah berubah diberi tanggal, dan konsep intinya dipilih yang awet.
-
+<p>Nama model dan harga diberi tanggal (Desember 2026). Konsep intinya dipilih yang awet.</p>
 </details>
-
 </div>
 
-<LinkCard title="Bab 1: Pengenalan LLM" href="getting-started/introduction/" description="Apa yang sebenarnya dikerjakan model bahasa, dari mana kemampuannya datang, dan apa batasannya." />
+<div class="cta">
+<div><strong>Mulai dari bab 1</strong><span>Pengenalan LLM</span></div>
+<a href="getting-started/introduction/">Buka bab</a>
+</div>
