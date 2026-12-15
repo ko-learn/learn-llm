@@ -4,6 +4,8 @@ description: Materi LLM dalam bahasa Indonesia, dari token dan prediksi kata sam
 template: splash
 hero:
   tagline: Pahami cara kerja LLM dan cara membangun aplikasi di atasnya. Sebagian besar contoh bisa kamu jalankan tanpa API key.
+  image:
+    html: "<div class=\"hero-term\" aria-hidden=\"true\"><div class=\"hero-term__bar\"><i></i><i></i><i></i><span>request.js</span></div><pre>const response = await client.messages.create({\n  model: 'nama-model',\n  max_tokens: 1024,\n  messages: [{ role: 'user', content: 'Summarize this review.' }],\n});\n// response.stop_reason -&gt; 'end_turn'</pre></div>"
   actions:
     - text: Mulai belajar
       link: getting-started/introduction/
@@ -14,6 +16,12 @@ hero:
 ---
 
 import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
+
+<div class="home-stats">
+	<div><strong>18</strong><span>bab pendek</span></div>
+	<div><strong>6</strong><span>bagian materi</span></div>
+	<div><strong>76</strong><span>blok kode untuk dicoba</span></div>
+</div>
 
 ## Isi materi
 
