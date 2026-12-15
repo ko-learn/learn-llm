@@ -5,7 +5,7 @@ template: splash
 hero:
   tagline: Pahami cara kerja LLM dan cara membangun aplikasi di atasnya. Sebagian besar contoh bisa kamu jalankan tanpa API key.
   image:
-    html: "<div class=\"hero-term\" aria-hidden=\"true\"><div class=\"hero-term__bar\"><i></i><i></i><i></i><span>request.js</span></div><pre>const response = await client.messages.create({\n  model: 'nama-model',\n  max_tokens: 1024,\n  messages: [{ role: 'user', content: 'Summarize this review.' }],\n});\n// response.stop_reason -&gt; 'end_turn'</pre></div>"
+    html: "<div class=\"hero-term\"><div class=\"hero-term__bar\"><i></i><i></i><i></i><span>example.mjs</span></div><pre>import { search, vector } from './documents.mjs';\n\nconst question = 'The mill I bought is faulty, I want to give it back.';\nconsole.log('Keywords:', [...vector(question).keys()].join(', '));\nconsole.log('Results:', search(question));</pre><pre>Keywords: mill, bought, faulty, want, give, back\nResults: []</pre><a class=\"hero-term__link\" href=\"building/rag/\">Dari bab RAG</a></div>"
   actions:
     - text: Mulai belajar
       link: getting-started/introduction/
@@ -15,7 +15,7 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
+import { LinkCard, Steps } from '@astrojs/starlight/components';
 
 <div class="home-stats">
 	<div><strong>18</strong><span>bab pendek</span></div>
@@ -25,26 +25,38 @@ import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
 
 ## Isi materi
 
-<CardGrid>
-	<Card title="Mulai" icon="rocket">
-		Apa itu LLM, hal yang bisa dan nggak bisa kamu harapkan darinya, dan cara menyiapkan Node.js buat contoh di situs ini.
-	</Card>
-	<Card title="Cara Kerja" icon="puzzle">
-		Token, cara model memilih token berikutnya, context window, dan embedding.
-	</Card>
-	<Card title="Prompting" icon="comment">
-		Menulis prompt yang jelas, meminta output terstruktur, dan mengurangi halusinasi.
-	</Card>
-	<Card title="Membangun Aplikasi" icon="laptop">
-		Memanggil API, menampilkan jawaban secara streaming, dan RAG buat menjawab dari dokumen sendiri.
-	</Card>
-	<Card title="Agent" icon="random">
-		Tool calling, loop agent, MCP, dan cara bekerja bareng coding agent.
-	</Card>
-	<Card title="Kualitas dan Biaya" icon="approve-check">
-		Mengukur kualitas jawaban dengan eval, menghitung biaya, dan menjaga aplikasi tetap aman.
-	</Card>
-</CardGrid>
+<div class="topic-grid">
+<a class="topic" href="getting-started/introduction/" data-section="getting-started" data-total="2">
+<strong class="topic__title">Mulai</strong>
+<span class="topic__desc">Apa itu LLM, hal yang bisa dan nggak bisa kamu harapkan darinya, dan cara menyiapkan Node.js buat contoh di situs ini.</span>
+<span class="topic__meta">2 bab · sekitar 5 menit<em data-progress></em></span>
+</a>
+<a class="topic" href="how-it-works/token/" data-section="how-it-works" data-total="4">
+<strong class="topic__title">Cara Kerja</strong>
+<span class="topic__desc">Token, cara model memilih token berikutnya, context window, dan embedding.</span>
+<span class="topic__meta">4 bab · sekitar 15 menit<em data-progress></em></span>
+</a>
+<a class="topic" href="prompting/prompt-basics/" data-section="prompting" data-total="3">
+<strong class="topic__title">Prompting</strong>
+<span class="topic__desc">Menulis prompt yang jelas, meminta output terstruktur, dan mengurangi halusinasi.</span>
+<span class="topic__meta">3 bab · sekitar 10 menit<em data-progress></em></span>
+</a>
+<a class="topic" href="building/api-basics/" data-section="building" data-total="3">
+<strong class="topic__title">Membangun Aplikasi</strong>
+<span class="topic__desc">Memanggil API, menampilkan jawaban secara streaming, dan RAG buat menjawab dari dokumen sendiri.</span>
+<span class="topic__meta">3 bab · sekitar 10 menit<em data-progress></em></span>
+</a>
+<a class="topic" href="agent/tool-calling/" data-section="agent" data-total="4">
+<strong class="topic__title">Agent</strong>
+<span class="topic__desc">Tool calling, loop agent, MCP, dan cara bekerja bareng coding agent.</span>
+<span class="topic__meta">4 bab · sekitar 10 menit<em data-progress></em></span>
+</a>
+<a class="topic" href="quality/evals/" data-section="quality" data-total="2">
+<strong class="topic__title">Kualitas dan Biaya</strong>
+<span class="topic__desc">Mengukur kualitas jawaban dengan eval, menghitung biaya, dan menjaga aplikasi tetap aman.</span>
+<span class="topic__meta">2 bab · sekitar 5 menit<em data-progress></em></span>
+</a>
+</div>
 
 <div class="home-split">
 
