@@ -20,84 +20,84 @@ Tokenizer modern mengambil jalan tengah: kata yang sering muncul jadi satu token
 Mulai dari huruf tunggal, gabungkan pasangan bersebelahan yang paling sering muncul di data latih jadi token baru, lalu ulangi. Setiap penggabungan (merge) dicatat sebagai aturan, yang nanti diterapkan ke teks baru dengan urutan yang sama.
 
 ```js title="bpe.mjs"
-// Tokenizer mainan: byte-pair encoding versi sederhana yang bekerja per huruf.
-const ambilKata = (teks) => teks.toLowerCase().match(/\p{L}+/gu) ?? [];
+// Toy tokenizer: a simple byte-pair encoding that works per letter.
+const getWords = (text) => text.toLowerCase().match(/\p{L}+/gu) ?? [];
 
-// Ganti setiap pasangan a, b yang bersebelahan dengan satu token a + b.
-function gabungkan(potongan, a, b) {
-  const hasil = [];
-  for (let i = 0; i < potongan.length; i++) {
-    if (potongan[i] === a && potongan[i + 1] === b) {
-      hasil.push(a + b);
+// Replace every adjacent pair a, b with a single token a + b.
+function merge(chunk, a, b) {
+  const result = [];
+  for (let i = 0; i < chunk.length; i++) {
+    if (chunk[i] === a && chunk[i + 1] === b) {
+      result.push(a + b);
       i++;
     } else {
-      hasil.push(potongan[i]);
+      result.push(chunk[i]);
     }
   }
-  return hasil;
+  return result;
 }
 
-// Cari pasangan bersebelahan yang paling sering muncul, gabungkan, ulangi.
-export function latih(teks, jumlahMerge, cetak = false) {
-  let semua = ambilKata(teks).map((kata) => [...kata]);
-  const aturan = [];
-  for (let langkah = 1; langkah <= jumlahMerge; langkah++) {
-    const hitungan = new Map();
-    for (const potongan of semua) {
-      for (let i = 0; i < potongan.length - 1; i++) {
-        const pasangan = potongan[i] + ' ' + potongan[i + 1];
-        hitungan.set(pasangan, (hitungan.get(pasangan) ?? 0) + 1);
+// Find the most frequent adjacent pair, merge it, repeat.
+export function train(text, mergeCount, print = false) {
+  let all = getWords(text).map((word) => [...word]);
+  const rules = [];
+  for (let step = 1; step <= mergeCount; step++) {
+    const counts = new Map();
+    for (const chunk of all) {
+      for (let i = 0; i < chunk.length - 1; i++) {
+        const pair = chunk[i] + ' ' + chunk[i + 1];
+        counts.set(pair, (counts.get(pair) ?? 0) + 1);
       }
     }
-    let terbaik = null;
-    for (const [pasangan, n] of hitungan) {
-      if (!terbaik || n > terbaik[1]) terbaik = [pasangan, n];
+    let best = null;
+    for (const [pair, n] of counts) {
+      if (!best || n > best[1]) best = [pair, n];
     }
-    if (!terbaik) break;
-    const [a, b] = terbaik[0].split(' ');
-    aturan.push([a, b]);
-    semua = semua.map((potongan) => gabungkan(potongan, a, b));
-    if (cetak) console.log(`merge ${langkah}: ${a} + ${b} -> ${a + b} (${terbaik[1]} kali)`);
+    if (!best) break;
+    const [a, b] = best[0].split(' ');
+    rules.push([a, b]);
+    all = all.map((chunk) => merge(chunk, a, b));
+    if (print) console.log(`merge ${step}: ${a} + ${b} -> ${a + b} (${best[1]} times)`);
   }
-  return aturan;
+  return rules;
 }
 
-// Pecah teks baru dengan menerapkan aturan merge sesuai urutan saat dilatih.
-export function tokenisasi(teks, aturan) {
-  return ambilKata(teks).flatMap((kata) => {
-    let potongan = [...kata];
-    for (const [a, b] of aturan) potongan = gabungkan(potongan, a, b);
-    return potongan;
+// Split new text by applying the merge rules in the order they were learned.
+export function tokenize(text, rules) {
+  return getWords(text).flatMap((word) => {
+    let chunk = [...word];
+    for (const [a, b] of rules) chunk = merge(chunk, a, b);
+    return chunk;
   });
 }
 
-// Huruf tunggal memakai kode ASCII-nya, token hasil merge bernomor mulai 256.
-export function keNomor(token, aturan) {
-  const nomor = new Map(aturan.map(([a, b], i) => [a + b, 256 + i]));
-  return token.map((t) => (t.length === 1 ? t.charCodeAt(0) : nomor.get(t)));
+// A single letter uses its ASCII code, merged tokens are numbered from 256.
+export function toIds(token, rules) {
+  const ids = new Map(rules.map(([a, b], i) => [a + b, 256 + i]));
+  return token.map((t) => (t.length === 1 ? t.charCodeAt(0) : ids.get(t)));
 }
 ```
 
 Latih dengan daftar menu kedai kopi, cukup lima merge:
 
 ```js
-import { latih, tokenisasi, keNomor } from './bpe.mjs';
+import { train, tokenize, toIds } from './bpe.mjs';
 
-const dataLatih = 'kopi susu, kopi hitam, es kopi susu, kopi susu gula aren, susu cokelat, kopi tubruk, kopi pandan';
-const aturan = latih(dataLatih, 5, true);
+const trainingData = 'kopi susu, kopi hitam, es kopi susu, kopi susu gula aren, susu cokelat, kopi tubruk, kopi pandan';
+const rules = train(trainingData, 5, true);
 
-for (const kata of ['kopi', 'kopisusu', 'susunya', 'pesanan']) {
-  const token = tokenisasi(kata, aturan);
-  console.log(`${kata} -> ${token.join(' | ')} -> [${keNomor(token, aturan).join(', ')}]`);
+for (const word of ['kopi', 'kopisusu', 'susunya', 'pesanan']) {
+  const token = tokenize(word, rules);
+  console.log(`${word} -> ${token.join(' | ')} -> [${toIds(token, rules).join(', ')}]`);
 }
 ```
 
 ```text
-merge 1: s + u -> su (8 kali)
-merge 2: k + o -> ko (6 kali)
-merge 3: ko + p -> kop (6 kali)
-merge 4: kop + i -> kopi (6 kali)
-merge 5: su + su -> susu (4 kali)
+merge 1: s + u -> su (8 times)
+merge 2: k + o -> ko (6 times)
+merge 3: ko + p -> kop (6 times)
+merge 4: kop + i -> kopi (6 times)
+merge 5: su + su -> susu (4 times)
 kopi -> kopi -> [259]
 kopisusu -> kopi | susu -> [259, 260]
 susunya -> susu | n | y | a -> [260, 110, 121, 97]
@@ -111,26 +111,26 @@ pesanan -> p | e | s | a | n | a | n -> [112, 101, 115, 97, 110, 97, 110]
 Merge yang terbentuk bergantung pada data latih tokenizer. Program ini melatih tokenizer mainan tadi dengan data yang kebanyakan berbahasa Inggris, lalu memecah dua kalimat yang artinya mirip.
 
 ```js
-import { latih, tokenisasi } from './bpe.mjs';
+import { train, tokenize } from './bpe.mjs';
 
-// Data latih kebanyakan berbahasa Inggris, cuma satu baris bahasa Indonesia.
-const dataLatih = [
+// The training data is mostly English, with just one line of Indonesian.
+const trainingData = [
   'your order has been shipped. your order will arrive tomorrow.',
   'thank you for your order. your payment has been received.',
   'the order has been packed and shipped.',
   'pesanan kamu sudah dibayar. pesanan sudah dikemas.',
 ].join(' ');
-const aturan = latih(dataLatih, 35);
+const rules = train(trainingData, 35);
 
-for (const kalimat of ['your order has been shipped', 'pesanan kamu sudah dikirim']) {
-  const token = tokenisasi(kalimat, aturan);
-  console.log(`${token.length} token: ${token.join(' | ')}`);
+for (const sentences of ['your order has been shipped', 'pesanan kamu sudah dikirim']) {
+  const token = tokenize(sentences, rules);
+  console.log(`${token.length} tokens: ${token.join(' | ')}`);
 }
 ```
 
 ```text
-5 token: your | order | has | been | shipped
-12 token: pesanan | k | a | m | u | sudah | di | k | i | r | i | m
+5 tokens: your | order | has | been | shipped
+12 tokens: pesanan | k | a | m | u | sudah | di | k | i | r | i | m
 ```
 
 Kalimat Inggris cukup lima token. Kalimat Indonesia butuh dua belas, karena `kamu` cuma muncul sekali di data dan `dikirim` belum pernah sama sekali. Di banyak tokenizer sungguhan, teks bahasa Indonesia juga cenderung butuh lebih banyak token daripada terjemahan Inggrisnya, dengan selisih yang beda-beda per model. Biaya per kalimat ikut naik, dan context window lebih cepat penuh. Angka dan kode juga punya pola sendiri: nomor resi yang panjang bisa jadi beberapa token, dan spasi indentasi di kode ikut dihitung.
@@ -143,18 +143,18 @@ Di output pertama, `kopisusu` sampai ke model sebagai `[259, 260]`. Untuk menghi
 
 Tokenizer setiap model berbeda, dan API model menyediakan endpoint untuk menghitung token tanpa menjalankan model:
 
-```js title="hitung-token.js"
+```js title="count-tokens.js"
 import Anthropic from '@anthropic-ai/sdk';
 
 const client = new Anthropic();
 
-const kalimat = ['your order has been shipped', 'pesanan kamu sudah dikirim'];
-for (const teks of kalimat) {
-  const hasil = await client.messages.countTokens({
+const sentences = ['your order has been shipped', 'pesanan kamu sudah dikirim'];
+for (const text of sentences) {
+  const result = await client.messages.countTokens({
     model: 'nama-model',
-    messages: [{ role: 'user', content: teks }],
+    messages: [{ role: 'user', content: text }],
   });
-  console.log(`${hasil.input_tokens} token: ${teks}`);
+  console.log(`${result.input_tokens} tokens: ${text}`);
 }
 ```
 

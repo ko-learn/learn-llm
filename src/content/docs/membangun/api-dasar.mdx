@@ -13,17 +13,17 @@ Toko online Seduh mau memasang asisten yang menjawab pertanyaan soal kopi. Di ba
 
 Request ke Messages API minimal berisi `model`, `max_tokens`, dan `messages`. Isi `messages` berupa daftar pesan yang masing-masing punya `role` (`user` atau `assistant`) dan `content`. Instruksi yang berlaku sepanjang percakapan, seperti peran dan gaya bahasa asisten, ditaruh di `system`.
 
-```js title="tanya.js"
+```js title="ask.js"
 import Anthropic from '@anthropic-ai/sdk';
 
-// Kredensial diambil otomatis dari `ant auth login` atau ANTHROPIC_API_KEY
+// Credentials are picked up automatically from `ant auth login` or ANTHROPIC_API_KEY
 const client = new Anthropic();
 
 const response = await client.messages.create({
   model: 'nama-model',
   max_tokens: 16000,
-  system: 'Kamu asisten toko kopi Seduh. Jawab singkat dalam bahasa Indonesia.',
-  messages: [{ role: 'user', content: 'Apa bedanya arabika dan robusta?' }],
+  system: 'You are the assistant of the Seduh coffee shop. Answer briefly in English.',
+  messages: [{ role: 'user', content: 'What is the difference between arabica and robusta?' }],
 });
 
 for (const block of response.content) {
@@ -37,7 +37,7 @@ for (const block of response.content) {
 
 Respons dari request di atas kira-kira seperti ini:
 
-```json title="Contoh respons (disingkat)"
+```json title="Example response (abbreviated)"
 {
   "id": "msg_01HwQ3Seduh8xKp2",
   "type": "message",
@@ -45,7 +45,7 @@ Respons dari request di atas kira-kira seperti ini:
   "model": "nama-model",
   "content": [
     { "type": "thinking", "thinking": "", "signature": "EuYBCkQIBxgCKkA..." },
-    { "type": "text", "text": "Arabika umumnya lebih harum dengan rasa asam buah, sementara robusta lebih pahit dan kafeinnya hampir dua kali lipat. Untuk V60, kebanyakan orang memilih arabika." }
+    { "type": "text", "text": "Arabica is generally more aromatic with a fruity acidity, while robusta is more bitter and has almost twice the caffeine. For V60, most people choose arabica." }
   ],
   "stop_reason": "end_turn",
   "stop_sequence": null,
@@ -62,48 +62,48 @@ Respons dari request di atas kira-kira seperti ini:
 Setiap blok di `content` punya `type`. Di Opus 5.5 thinking selalu aktif dan model sendiri yang menakar seberapa lama ia berpikir, jadi blok `thinking` bisa mendahului `text`. Isinya kosong secara bawaan, tapi tokennya tetap ditagih sebagai output, makanya `output_tokens` mencapai 214 untuk jawaban dua kalimat. Program berikut menyaring blok `text` dan menghitung biayanya dengan harga Opus 5.5 per Desember 2026: $4 per juta token input, $20 per juta token output.
 
 ```js
-// Contoh respons di atas, sebagai objek JavaScript
-const respons = {
+// The example response above, as a JavaScript object
+const response = {
   id: 'msg_01HwQ3Seduh8xKp2',
   model: 'nama-model',
   content: [
     { type: 'thinking', thinking: '', signature: 'EuYBCkQIBxgCKkA...' },
     {
       type: 'text',
-      text: 'Arabika umumnya lebih harum dengan rasa asam buah, sementara robusta lebih pahit dan kafeinnya hampir dua kali lipat. Untuk V60, kebanyakan orang memilih arabika.',
+      text: 'Arabica is generally more aromatic with a fruity acidity, while robusta is more bitter and has almost twice the caffeine. For V60, most people choose arabica.',
     },
   ],
   stop_reason: 'end_turn',
   usage: { input_tokens: 38, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 214 },
 };
 
-// Harga Opus 5.5 dalam dolar per juta token
-const HARGA_INPUT = 4;
-const HARGA_OUTPUT = 20;
+// Opus 5.5 prices in dollars per million tokens
+const PRICE_INPUT = 4;
+const PRICE_OUTPUT = 20;
 
-const teks = respons.content
-  .filter((blok) => blok.type === 'text')
-  .map((blok) => blok.text)
+const text = response.content
+  .filter((block) => block.type === 'text')
+  .map((block) => block.text)
   .join('');
 
-const { input_tokens, output_tokens } = respons.usage;
-const biayaInput = (input_tokens * HARGA_INPUT) / 1_000_000;
-const biayaOutput = (output_tokens * HARGA_OUTPUT) / 1_000_000;
-const total = biayaInput + biayaOutput;
+const { input_tokens, output_tokens } = response.usage;
+const inputCost = (input_tokens * PRICE_INPUT) / 1_000_000;
+const outputCost = (output_tokens * PRICE_OUTPUT) / 1_000_000;
+const total = inputCost + outputCost;
 
-console.log('Blok:', respons.content.map((blok) => blok.type).join(', '));
-console.log('Teks:', teks);
-console.log(`Input : ${input_tokens} token = $${biayaInput.toFixed(6)}`);
-console.log(`Output: ${output_tokens} token = $${biayaOutput.toFixed(6)}`);
-console.log(`Total : $${total.toFixed(6)}, atau $${(total * 1000).toFixed(2)} per 1.000 pertanyaan`);
+console.log('Blocks:', response.content.map((block) => block.type).join(', '));
+console.log('Text:', text);
+console.log(`Input : ${input_tokens} tokens = $${inputCost.toFixed(6)}`);
+console.log(`Output: ${output_tokens} tokens = $${outputCost.toFixed(6)}`);
+console.log(`Total : $${total.toFixed(6)}, or $${(total * 1000).toFixed(2)} per 1,000 questions`);
 ```
 
 ```text
-Blok: thinking, text
-Teks: Arabika umumnya lebih harum dengan rasa asam buah, sementara robusta lebih pahit dan kafeinnya hampir dua kali lipat. Untuk V60, kebanyakan orang memilih arabika.
-Input : 38 token = $0.000152
-Output: 214 token = $0.004280
-Total : $0.004432, atau $4.43 per 1.000 pertanyaan
+Blocks: thinking, text
+Text: Arabica is generally more aromatic with a fruity acidity, while robusta is more bitter and has almost twice the caffeine. For V60, most people choose arabica.
+Input : 38 tokens = $0.000152
+Output: 214 tokens = $0.004280
+Total : $0.004432, or $4.43 per 1,000 questions
 ```
 
 Output menyumbang hampir seluruh biaya walaupun jawabannya pendek. Cara menekannya dibahas di bab [Biaya dan Keamanan](../../kualitas/biaya-keamanan/).
@@ -113,32 +113,32 @@ Output menyumbang hampir seluruh biaya walaupun jawabannya pendek. Cara menekann
 API nggak menyimpan percakapan. Setiap request berdiri sendiri, jadi aplikasimu yang harus mengirim ulang seluruh riwayat di setiap giliran. Model palsu di bawah cuma tahu isi `messages` yang dikirim kepadanya, persis kondisi model sungguhan.
 
 ```js
-// Model palsu: hanya tahu isi messages yang dikirim kepadanya.
-function modelPalsu(messages) {
-  const riwayat = messages.map((m) => m.content).join(' ');
-  if (riwayat.includes('Gayo')) {
-    return 'Untuk Gayo yang diseduh pakai V60, pilih gilingan sedang-halus, kira-kira seukuran garam dapur.';
+// Fake model: only knows the messages that were sent to it.
+function fakeModel(messages) {
+  const history = messages.map((m) => m.content).join(' ');
+  if (history.includes('Gayo')) {
+    return 'For Gayo brewed with a V60, choose a medium-fine grind, roughly the size of table salt.';
   }
-  return 'Biji yang mana? Aku belum tahu produk yang kamu maksud.';
+  return 'Which beans? I do not know which product you mean yet.';
 }
 
-const lanjutan = { role: 'user', content: 'Cocoknya digiling seberapa halus?' };
+const followUp = { role: 'user', content: 'How fine should it be ground?' };
 
-console.log('Hanya pesan terakhir:', modelPalsu([lanjutan]));
+console.log('Last message only:', fakeModel([followUp]));
 
 const messages = [
-  { role: 'user', content: 'Aku mau beli biji Gayo 250 gram.' },
-  { role: 'assistant', content: 'Siap, Gayo 250 gram masih ada. Mau digiling sekalian?' },
-  lanjutan,
+  { role: 'user', content: 'I want to buy Gayo beans, 250 gram.' },
+  { role: 'assistant', content: 'Sure, Gayo 250 gram is still available. Want it ground too?' },
+  followUp,
 ];
-console.log('Seluruh riwayat:', modelPalsu(messages));
-console.log('Jumlah pesan yang dikirim:', messages.length);
+console.log('Full history:', fakeModel(messages));
+console.log('Number of messages sent:', messages.length);
 ```
 
 ```text
-Hanya pesan terakhir: Biji yang mana? Aku belum tahu produk yang kamu maksud.
-Seluruh riwayat: Untuk Gayo yang diseduh pakai V60, pilih gilingan sedang-halus, kira-kira seukuran garam dapur.
-Jumlah pesan yang dikirim: 3
+Last message only: Which beans? I do not know which product you mean yet.
+Full history: For Gayo brewed with a V60, choose a medium-fine grind, roughly the size of table salt.
+Number of messages sent: 3
 ```
 
 Di kode sungguhan, simpan jawaban model ke riwayat sebagai `{ role: 'assistant', content: response.content }`. Kirim balik blok-bloknya apa adanya, termasuk blok thinking, karena riwayat yang diubah bisa membuat request ditolak. Riwayat yang terus bertambah juga membuat token input membengkak di setiap giliran, seperti dihitung di bab [Context Window](../../cara-kerja/context-window/).
@@ -148,35 +148,35 @@ Di kode sungguhan, simpan jawaban model ke riwayat sebagai `{ role: 'assistant',
 Sebelum menampilkan jawaban, lihat `stop_reason`. `end_turn` berarti model selesai dengan wajar, `max_tokens` berarti jawabannya terpotong di batas, dan `refusal` berarti model menolak, dengan kategorinya di `stop_details`. Nilai `stop_sequence`, `tool_use`, dan `pause_turn` baru muncul kalau kamu memakai stop sequence atau tool (lihat [Tool Calling](../../agent/tool-calling/)).
 
 ```js
-const contoh = [
-  { stop_reason: 'end_turn', stop_details: null, content: [{ type: 'text', text: 'Pesananmu dikirim hari ini.' }] },
-  { stop_reason: 'max_tokens', stop_details: null, content: [{ type: 'text', text: 'Langkah 1: panaskan air sampai 92 derajat. Langkah 2: bilas' }] },
+const examples = [
+  { stop_reason: 'end_turn', stop_details: null, content: [{ type: 'text', text: 'Your order ships today.' }] },
+  { stop_reason: 'max_tokens', stop_details: null, content: [{ type: 'text', text: 'Step 1: heat the water to 92 degrees. Step 2: rinse' }] },
   { stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'cyber' }, content: [] },
-  { stop_reason: 'tool_use', stop_details: null, content: [{ type: 'tool_use', id: 'toolu_01', name: 'cek_stok', input: { sku: 'GAYO-250' } }] },
+  { stop_reason: 'tool_use', stop_details: null, content: [{ type: 'tool_use', id: 'toolu_01', name: 'check_stock', input: { sku: 'GAYO-250' } }] },
 ];
 
-function tampilkan(respons) {
-  const teks = respons.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  switch (respons.stop_reason) {
+function display(response) {
+  const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  switch (response.stop_reason) {
     case 'end_turn':
-      return teks;
+      return text;
     case 'max_tokens':
-      return `[terpotong] ${teks}...`;
+      return `[truncated] ${text}...`;
     case 'refusal':
-      return `[ditolak: ${respons.stop_details?.category ?? 'tanpa kategori'}] Maaf, permintaan ini nggak bisa dibantu.`;
+      return `[refused: ${response.stop_details?.category ?? 'no category'}] Sorry, I cannot help with this request.`;
     default:
-      return `[${respons.stop_reason} belum ditangani]`;
+      return `[${response.stop_reason} not handled yet]`;
   }
 }
 
-for (const r of contoh) console.log(r.stop_reason.padEnd(11) + tampilkan(r));
+for (const r of examples) console.log(r.stop_reason.padEnd(11) + display(r));
 ```
 
 ```text
-end_turn   Pesananmu dikirim hari ini.
-max_tokens [terpotong] Langkah 1: panaskan air sampai 92 derajat. Langkah 2: bilas...
-refusal    [ditolak: cyber] Maaf, permintaan ini nggak bisa dibantu.
-tool_use   [tool_use belum ditangani]
+end_turn   Your order ships today.
+max_tokens [truncated] Step 1: heat the water to 92 degrees. Step 2: rinse...
+refusal    [refused: cyber] Sorry, I cannot help with this request.
+tool_use   [tool_use not handled yet]
 ```
 
 Jawaban yang terpotong jangan ditampilkan seolah lengkap. Naikkan `max_tokens`, atau pakai [streaming](../../membangun/streaming/) untuk jawaban yang panjang.
@@ -185,25 +185,25 @@ Jawaban yang terpotong jangan ditampilkan seolah lengkap. Naikkan `max_tokens`, 
 
 Di produksi kamu akan bertemu 429 (`rate_limit_error`), saat request atau token per menit melewati batas akun atau batas belanja bulanan tercapai, dan 529 (`overloaded_error`), saat server sedang penuh. SDK otomatis mencoba ulang keduanya, dua kali secara bawaan, jadi jangan bikin loop retry sendiri. Error yang tetap sampai ke kodemu berarti percobaannya sudah habis. Tangkap dengan kelas error SDK, urut dari yang paling spesifik, dan jangan mencocokkan teks pesannya.
 
-```js title="aman.js"
+```js title="safe.js"
 import Anthropic from '@anthropic-ai/sdk';
 
-const client = new Anthropic({ maxRetries: 4 }); // bawaannya 2
+const client = new Anthropic({ maxRetries: 4 }); // the default is 2
 
 try {
   const response = await client.messages.create({
     model: 'nama-model',
     max_tokens: 16000,
-    messages: [{ role: 'user', content: 'Jam berapa pesanan terakhir dikirim?' }],
+    messages: [{ role: 'user', content: 'What time is the last order shipped?' }],
   });
   console.log(response.stop_reason);
 } catch (err) {
   if (err instanceof Anthropic.RateLimitError) {
-    console.error('429: batas request tercapai, coba lagi nanti.');
+    console.error('429: request limit reached, try again later.');
   } else if (err instanceof Anthropic.OverloadedError) {
-    console.error('529: server sedang penuh, coba lagi beberapa saat lagi.');
+    console.error('529: the server is overloaded, try again in a moment.');
   } else if (err instanceof Anthropic.APIConnectionError) {
-    console.error('Koneksi ke API gagal. Cek jaringanmu.');
+    console.error('Connection to the API failed. Check your network.');
   } else if (err instanceof Anthropic.APIError) {
     console.error(`Error ${err.status}: ${err.message}`);
   } else {

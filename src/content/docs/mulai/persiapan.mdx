@@ -14,31 +14,31 @@ Sebagian besar contoh di situs ini cuma butuh Node.js dan satu folder kosong. Ak
 Pasang Node.js versi 22 atau yang lebih baru dari [nodejs.org](https://nodejs.org), lalu buat folder khusus buat latihan.
 
 ```bash
-mkdir latihan-llm
-cd latihan-llm
+mkdir practice-llm
+cd practice-llm
 ```
 
 Simpan contoh dengan ekstensi `.mjs`, supaya Node selalu membacanya sebagai ES module dan `import` langsung jalan. File pertama ini mengecek versi Node:
 
-```js title="cek.mjs"
+```js title="check.mjs"
 const major = Number(process.versions.node.split('.')[0]);
-const status = major >= 22 ? 'oke' : 'terlalu lama, pasang versi 22 atau lebih baru';
+const status = major >= 22 ? 'ok' : 'too old, install version 22 or newer';
 console.log(`Node.js ${process.version}: ${status}`);
 ```
 
 ```bash
-node cek.mjs
+node check.mjs
 ```
 
 ```text
-Node.js v24.18.0: oke
+Node.js v24.18.0: ok
 ```
 
 Angka versi di komputermu mungkin beda. Yang penting kata `oke` di ujungnya.
 
 ## Login ke API model
 
-Untuk memanggil model dari kode, pasang SDK resminya. Perintah `npm pkg set type=module` membuat file `.js` di folder ini ikut dibaca sebagai ES module, karena contoh API di bab-bab selanjutnya bernama seperti `tanya.js`.
+Untuk memanggil model dari kode, pasang SDK resminya. Perintah `npm pkg set type=module` membuat file `.js` di folder ini ikut dibaca sebagai ES module, karena contoh API di bab-bab selanjutnya bernama seperti `ask.js`.
 
 ```bash title="Terminal"
 npm init -y
@@ -57,7 +57,7 @@ ant auth status
 
 Pilihan kedua, API key. Buat key di Console, lalu simpan di environment variable `ANTHROPIC_API_KEY`, yang dibaca SDK otomatis. Perintah di bawah cuma berlaku untuk jendela terminal yang sedang terbuka.
 
-```bash title="macOS dan Linux"
+```bash title="macOS and Linux"
 export ANTHROPIC_API_KEY="sk-ant-..."
 ```
 
@@ -74,7 +74,7 @@ Kalau `ANTHROPIC_API_KEY` terisi, SDK dan `ant` memakainya lebih dulu daripada l
 Key yang ditulis di kode gampang bocor lewat commit dan push ke GitHub. Taruh di file `.env`, lalu daftarkan file itu di `.gitignore`.
 
 ```dotenv title=".env"
-ANTHROPIC_API_KEY=sk-ant-isi-dengan-key-kamu
+ANTHROPIC_API_KEY=sk-ant-fill-in-your-key
 ```
 
 ```ini title=".gitignore"
@@ -82,27 +82,27 @@ ANTHROPIC_API_KEY=sk-ant-isi-dengan-key-kamu
 node_modules/
 ```
 
-Sekarang `cek.mjs` sekalian mengecek key. Isinya sengaja nggak dicetak, cuma ada atau nggaknya:
+Sekarang `check.mjs` sekalian mengecek key. Isinya sengaja nggak dicetak, cuma ada atau nggaknya:
 
-```js title="cek.mjs"
+```js title="check.mjs"
 const major = Number(process.versions.node.split('.')[0]);
-const status = major >= 22 ? 'oke' : 'terlalu lama, pasang versi 22 atau lebih baru';
+const status = major >= 22 ? 'ok' : 'too old, install version 22 or newer';
 console.log(`Node.js ${process.version}: ${status}`);
 
-const adaKey = Boolean(process.env.ANTHROPIC_API_KEY);
-console.log(`ANTHROPIC_API_KEY: ${adaKey ? 'sudah diset' : 'belum diset'}`);
+const hasKey = Boolean(process.env.ANTHROPIC_API_KEY);
+console.log(`ANTHROPIC_API_KEY: ${hasKey ? 'is set' : 'is not set'}`);
 ```
 
 ```bash
-node --env-file=.env cek.mjs
+node --env-file=.env check.mjs
 ```
 
 ```text
-Node.js v24.18.0: oke
-ANTHROPIC_API_KEY: sudah diset
+Node.js v24.18.0: ok
+ANTHROPIC_API_KEY: is set
 ```
 
-Flag `--env-file=.env` memuat isi `.env` ke `process.env` sebelum program jalan, jadi SDK menemukan key-nya tanpa kamu menulisnya di kode. Variabel yang sudah diset di terminal tetap menang atas isi file. Pengguna `ant auth login` tanpa `.env` akan melihat `belum diset`, dan itu wajar.
+Flag `--env-file=.env` memuat isi `.env` ke `process.env` sebelum program jalan, jadi SDK menemukan key-nya tanpa kamu menulisnya di kode. Variabel yang sudah diset di terminal tetap menang atas isi file. Pengguna `ant auth login` tanpa `.env` akan melihat `is not set`, dan itu wajar.
 
 Sebelum commit pertama, pastikan Git benar-benar mengabaikan `.env`:
 
@@ -115,7 +115,7 @@ git status --short
 ```text
 .gitignore:1:.env       .env
 ?? .gitignore
-?? cek.mjs
+?? check.mjs
 ```
 
 Baris pertama menunjuk aturan `.gitignore` yang menangkap `.env`, dan file itu nggak muncul di daftar file baru.

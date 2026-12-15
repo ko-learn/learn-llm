@@ -7,140 +7,140 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Pelanggan bertanya ke asisten Seduh, "Gayo 250 gram masih ada?" Angka stoknya tersimpan di database gudang, dan model nggak punya akses ke sana. Lewat tool calling, model bisa meminta kodemu mengeceknya.
+Pelanggan bertanya ke asisten Seduh, "Is Gayo 250 gram still available?" Angka stoknya tersimpan di database gudang, dan model nggak punya akses ke sana. Lewat tool calling, model bisa meminta kodemu mengeceknya.
 
 ## Mendefinisikan tool
 
 Sebuah tool terdiri dari `name`, `description`, dan `input_schema` berupa JSON Schema untuk inputnya. Model nggak pernah melihat kode fungsimu. Ia memutuskan kapan memanggil tool hanya dari nama dan deskripsinya, jadi tulis deskripsi yang menyebut kapan tool itu dipakai. Deskripsi per properti, seperti contoh format SKU di bawah, ikut dibaca juga. Dengan `strict: true`, input dari model dijamin cocok dengan schema, asal schema-nya mencantumkan `required` dan `additionalProperties: false`.
 
-```js title="alat.mjs"
-// Definisi tool yang dikirim ke API
-export const cekStokTool = {
-  name: 'cek_stok',
+```js title="tools.mjs"
+// Tool definition sent to the API
+export const checkStockTool = {
+  name: 'check_stock',
   description:
-    'Mengecek sisa stok satu produk di gudang Seduh. Panggil setiap kali pelanggan menanyakan ketersediaan atau jumlah stok sebuah produk.',
+    'Checks the remaining stock of a product in the Seduh warehouse. Call this whenever a customer asks about the availability or stock count of a product.',
   strict: true,
   input_schema: {
     type: 'object',
     properties: {
-      sku: { type: 'string', description: 'Kode produk, misalnya GAYO-250' },
+      sku: { type: 'string', description: 'Product code, for example GAYO-250' },
     },
     required: ['sku'],
     additionalProperties: false,
   },
 };
 
-// Gudang palsu untuk simulasi
-const GUDANG = { 'GAYO-250': 12, 'TORAJA-250': 0, 'FILTER-V60': 40 };
+// Fake warehouse for the simulation
+const WAREHOUSE = { 'GAYO-250': 12, 'TORAJA-250': 0, 'FILTER-V60': 40 };
 
-export function cekStok({ sku }) {
-  if (!(sku in GUDANG)) return { error: `SKU ${sku} nggak terdaftar` };
-  return { sku, stok: GUDANG[sku] };
+export function checkStock({ sku }) {
+  if (!(sku in WAREHOUSE)) return { error: `SKU ${sku} is not registered` };
+  return { sku, stock: WAREHOUSE[sku] };
 }
 ```
 
 ## Satu putaran tool calling
 
-Saat butuh tool, model membalas dengan blok `tool_use` dan `stop_reason: 'tool_use'`. Kodemu menyimpan balasan itu utuh ke riwayat, menjalankan fungsinya, lalu mengirim blok `tool_result` dengan `tool_use_id` yang sama. Model palsu di bawah sudah diskenariokan untuk meminta `cek_stok` sekali, jadi fokuslah pada kode di sekitarnya.
+Saat butuh tool, model membalas dengan blok `tool_use` dan `stop_reason: 'tool_use'`. Kodemu menyimpan balasan itu utuh ke riwayat, menjalankan fungsinya, lalu mengirim blok `tool_result` dengan `tool_use_id` yang sama. Model palsu di bawah sudah diskenariokan untuk meminta `check_stock` sekali, jadi fokuslah pada kode di sekitarnya.
 
 ```js
-import { cekStok } from './alat.mjs';
+import { checkStock } from './tools.mjs';
 
-const handler = { cek_stok: cekStok };
+const handler = { check_stock: checkStock };
 
-// Model palsu: pertama meminta tool, setelah dapat hasilnya baru menjawab
-function modelPalsu(messages) {
-  const terakhir = messages.at(-1);
-  if (typeof terakhir.content === 'string') {
+// Fake model: first asks for a tool, then answers once it has the result
+function fakeModel(messages) {
+  const last = messages.at(-1);
+  if (typeof last.content === 'string') {
     return {
       stop_reason: 'tool_use',
       content: [
         { type: 'thinking', thinking: '', signature: 'EqQBCkgI...' },
-        { type: 'tool_use', id: 'toolu_01A9Seduh', name: 'cek_stok', input: { sku: 'GAYO-250' } },
+        { type: 'tool_use', id: 'toolu_01A9Seduh', name: 'check_stock', input: { sku: 'GAYO-250' } },
       ],
     };
   }
-  const { stok } = JSON.parse(terakhir.content[0].content);
+  const { stock } = JSON.parse(last.content[0].content);
   return {
     stop_reason: 'end_turn',
-    content: [{ type: 'text', text: `Masih ada, Kak. Gayo 250 gram tinggal ${stok} bungkus.` }],
+    content: [{ type: 'text', text: `Yes, we still have it. Only ${stock} bags of Gayo 250 gram are left.` }],
   };
 }
 
-function cetakRespons(r) {
+function printResponse(r) {
   console.log(`[assistant] stop_reason: ${r.stop_reason}`);
   for (const b of r.content) {
-    if (b.type === 'thinking') console.log('  thinking (isi kosong)');
+    if (b.type === 'thinking') console.log('  thinking (empty)');
     if (b.type === 'tool_use') console.log(`  tool_use ${b.id} ${b.name} ${JSON.stringify(b.input)}`);
     if (b.type === 'text') console.log(`  text: ${b.text}`);
   }
 }
 
-const messages = [{ role: 'user', content: 'Gayo 250 gram masih ada?' }];
+const messages = [{ role: 'user', content: 'Is Gayo 250 gram still available?' }];
 console.log(`[user] ${messages[0].content}`);
 
-let response = modelPalsu(messages);
-cetakRespons(response);
+let response = fakeModel(messages);
+printResponse(response);
 
 if (response.stop_reason === 'tool_use') {
   messages.push({ role: 'assistant', content: response.content });
 
-  const hasil = response.content
+  const result = response.content
     .filter((b) => b.type === 'tool_use')
     .map((b) => {
-      const fungsi = handler[b.name];
-      return { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(fungsi(b.input)) };
+      const fn = handler[b.name];
+      return { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(fn(b.input)) };
     });
-  messages.push({ role: 'user', content: hasil });
-  for (const h of hasil) console.log(`[user] tool_result ${h.tool_use_id}: ${h.content}`);
+  messages.push({ role: 'user', content: result });
+  for (const h of result) console.log(`[user] tool_result ${h.tool_use_id}: ${h.content}`);
 
-  response = modelPalsu(messages);
-  cetakRespons(response);
+  response = fakeModel(messages);
+  printResponse(response);
 }
 ```
 
 ```text
-[user] Gayo 250 gram masih ada?
+[user] Is Gayo 250 gram still available?
 [assistant] stop_reason: tool_use
-  thinking (isi kosong)
-  tool_use toolu_01A9Seduh cek_stok {"sku":"GAYO-250"}
-[user] tool_result toolu_01A9Seduh: {"sku":"GAYO-250","stok":12}
+  thinking (empty)
+  tool_use toolu_01A9Seduh check_stock {"sku":"GAYO-250"}
+[user] tool_result toolu_01A9Seduh: {"sku":"GAYO-250","stock":12}
 [assistant] stop_reason: end_turn
-  text: Masih ada, Kak. Gayo 250 gram tinggal 12 bungkus.
+  text: Yes, we still have it. Only 12 bags of Gayo 250 gram are left.
 ```
 
-Model nggak menyentuh gudang sama sekali. Ia cuma menulis permintaan `{"sku":"GAYO-250"}`, dan angka 12 datang dari `cekStok` di kodemu. Hasil tool dikirim dengan role `user`, karena dari sisi API semua yang bukan tulisan model datang dari pihak user. Kalau SKU-nya nggak terdaftar, `cekStok` mengembalikan objek `error`. Bab [Agent Loop](../agent-loop/) menandai hasil seperti itu dengan `is_error: true` supaya model bisa memperbaiki langkahnya.
+Model nggak menyentuh gudang sama sekali. Ia cuma menulis permintaan `{"sku":"GAYO-250"}`, dan angka 12 datang dari `checkStock` di kodemu. Hasil tool dikirim dengan role `user`, karena dari sisi API semua yang bukan tulisan model datang dari pihak user. Kalau SKU-nya nggak terdaftar, `checkStock` mengembalikan objek `error`. Bab [Agent Loop](../agent-loop/) menandai hasil seperti itu dengan `is_error: true` supaya model bisa memperbaiki langkahnya.
 
 ## Request sungguhan
 
 Versi dengan API asli memakai definisi tool yang sama. Daftar SKU ditaruh di `system` supaya model tahu kode produk yang valid.
 
-```js title="stok.js"
+```js title="stock.js"
 import Anthropic from '@anthropic-ai/sdk';
-import { cekStokTool, cekStok } from './alat.mjs';
+import { checkStockTool, checkStock } from './tools.mjs';
 
 const client = new Anthropic();
 const params = {
   model: 'nama-model',
   max_tokens: 16000,
-  system: 'Kamu asisten toko kopi Seduh. SKU yang tersedia: GAYO-250 (Gayo 250 g), TORAJA-250 (Toraja 250 g), FILTER-V60 (kertas filter V60).',
-  tools: [cekStokTool],
+  system: 'You are the assistant of the Seduh coffee shop. Available SKUs: GAYO-250 (Gayo 250 g), TORAJA-250 (Toraja 250 g), FILTER-V60 (V60 filter paper).',
+  tools: [checkStockTool],
 };
-const messages = [{ role: 'user', content: 'Gayo 250 gram masih ada?' }];
+const messages = [{ role: 'user', content: 'Is Gayo 250 gram still available?' }];
 
 let response = await client.messages.create({ ...params, messages });
 
 if (response.stop_reason === 'tool_use') {
   messages.push({ role: 'assistant', content: response.content });
 
-  const hasil = response.content
+  const result = response.content
     .filter((b) => b.type === 'tool_use')
     .map((b) => ({
       type: 'tool_result',
       tool_use_id: b.id,
-      content: JSON.stringify(cekStok(b.input)),
+      content: JSON.stringify(checkStock(b.input)),
     }));
-  messages.push({ role: 'user', content: hasil });
+  messages.push({ role: 'user', content: result });
 
   response = await client.messages.create({ ...params, messages });
 }

@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Pelanggan mengetik `paket saya belum sampai`, sementara judul FAQ-mu berbunyi `Status pengiriman terlambat`. Pencarian kata kunci nggak menemukan satu kata pun yang sama, tapi pencarian berbasis embedding bisa mencocokkan keduanya.
+Pelanggan mengetik `my package has not arrived`, sementara judul FAQ-mu berbunyi `Delivery status is late`. Pencarian kata kunci nggak menemukan satu kata pun yang sama, tapi pencarian berbasis embedding bisa mencocokkan keduanya.
 
 ## Teks jadi vektor
 
@@ -19,53 +19,53 @@ Contoh di bab ini memakai vektor buatan tangan dengan empat dimensi yang artinya
 
 Kedekatan dua vektor biasanya diukur dengan cosine similarity, yaitu kosinus sudut di antara keduanya. Nilainya 1 kalau arahnya sama persis dan makin kecil kalau maknanya makin jauh. Yang dihitung cuma arah, jadi panjang vektor nggak berpengaruh.
 
-```js title="cari.mjs"
-// Cosine similarity: 1 berarti searah, makin kecil makin nggak mirip.
+```js title="search.mjs"
+// Cosine similarity: 1 means the same direction, the smaller the less similar.
 export function cosine(a, b) {
   let dot = 0;
-  let kuadratA = 0;
-  let kuadratB = 0;
+  let squareA = 0;
+  let squareB = 0;
   for (let i = 0; i < a.length; i++) {
     dot += a[i] * b[i];
-    kuadratA += a[i] * a[i];
-    kuadratB += b[i] * b[i];
+    squareA += a[i] * a[i];
+    squareB += b[i] * b[i];
   }
-  return dot / (Math.sqrt(kuadratA) * Math.sqrt(kuadratB));
+  return dot / (Math.sqrt(squareA) * Math.sqrt(squareB));
 }
 
-// Urutkan dokumen dari yang paling mirip dengan vektor pertanyaan.
-export function cari(vektorPertanyaan, dokumen) {
-  return dokumen
-    .map(({ judul, vektor }) => ({ judul, skor: cosine(vektorPertanyaan, vektor) }))
-    .sort((a, b) => b.skor - a.skor);
+// Sort documents from most to least similar to the question vector.
+export function search(questionVector, documents) {
+  return documents
+    .map(({ title, vector }) => ({ title, score: cosine(questionVector, vector) }))
+    .sort((a, b) => b.score - a.score);
 }
 ```
 
 ```js
-import { cari } from './cari.mjs';
+import { search } from './search.mjs';
 
-// Vektor buatan tangan. Urutan dimensi: [pengiriman, pembayaran, akun, produk]
+// Hand-made vectors. Dimension order: [shipping, payment, account, product]
 const faq = [
-  { judul: 'Status pengiriman terlambat', vektor: [0.9, 0.1, 0.0, 0.1] },
-  { judul: 'Cara melacak nomor resi', vektor: [0.8, 0.0, 0.1, 0.0] },
-  { judul: 'Metode pembayaran yang tersedia', vektor: [0.1, 0.9, 0.1, 0.0] },
-  { judul: 'Lupa password akun', vektor: [0.0, 0.1, 0.9, 0.0] },
-  { judul: 'Panduan ukuran kaos', vektor: [0.1, 0.0, 0.0, 0.9] },
+  { title: 'Delivery status is late', vector: [0.9, 0.1, 0.0, 0.1] },
+  { title: 'How to track a tracking number', vector: [0.8, 0.0, 0.1, 0.0] },
+  { title: 'Available payment methods', vector: [0.1, 0.9, 0.1, 0.0] },
+  { title: 'Forgot account password', vector: [0.0, 0.1, 0.9, 0.0] },
+  { title: 'T-shirt size guide', vector: [0.1, 0.0, 0.0, 0.9] },
 ];
-// Vektor untuk pertanyaan "paket saya belum sampai".
-const pertanyaan = [0.8, 0.0, 0.1, 0.2];
+// Vector for the question "my package has not arrived".
+const question = [0.8, 0.0, 0.1, 0.2];
 
-for (const { judul, skor } of cari(pertanyaan, faq)) {
-  console.log(`${skor.toFixed(3)}  ${judul}`);
+for (const { title, score } of search(question, faq)) {
+  console.log(`${score.toFixed(3)}  ${title}`);
 }
 ```
 
 ```text
-0.978  Status pengiriman terlambat
-0.971  Cara melacak nomor resi
-0.346  Panduan ukuran kaos
-0.120  Lupa password akun
-0.119  Metode pembayaran yang tersedia
+0.978  Delivery status is late
+0.971  How to track a tracking number
+0.346  T-shirt size guide
+0.120  Forgot account password
+0.119  Available payment methods
 ```
 
 Dua FAQ soal pengiriman ada di atas dengan skor hampir 1, walaupun nggak ada kata yang sama dengan pertanyaannya. Di aplikasi sungguhan, vektor pertanyaan dan vektor FAQ sama-sama dibuat oleh model embedding. Vektor FAQ cukup dihitung sekali lalu disimpan, biasanya di vector database, sementara vektor pertanyaan dihitung setiap kali ada pertanyaan baru.
@@ -81,36 +81,36 @@ Embedding dibuat oleh model khusus, terpisah dari model chat. Messages API mengh
 Setiap model embedding punya ruang vektornya sendiri. Dimensi ketiga di satu model nggak ada hubungannya dengan dimensi ketiga di model lain, walaupun panjang vektornya sama. Program ini mensimulasikan kesalahan yang sering terjadi: vektor FAQ masih dari model lama, sementara pertanyaan sudah memakai model baru.
 
 ```js
-import { cari } from './cari.mjs';
+import { search } from './search.mjs';
 
-// Vektor FAQ dari model lama. Urutan dimensinya: [produk, akun, pengiriman, pembayaran]
-const faqModelLama = [
-  { judul: 'Status pengiriman terlambat', vektor: [0.1, 0.0, 0.9, 0.1] },
-  { judul: 'Cara melacak nomor resi', vektor: [0.0, 0.1, 0.8, 0.0] },
-  { judul: 'Metode pembayaran yang tersedia', vektor: [0.0, 0.1, 0.1, 0.9] },
-  { judul: 'Lupa password akun', vektor: [0.0, 0.9, 0.0, 0.1] },
-  { judul: 'Panduan ukuran kaos', vektor: [0.9, 0.0, 0.1, 0.0] },
+// FAQ vectors from the old model. Dimension order: [product, account, shipping, payment]
+const faqOldModel = [
+  { title: 'Delivery status is late', vector: [0.1, 0.0, 0.9, 0.1] },
+  { title: 'How to track a tracking number', vector: [0.0, 0.1, 0.8, 0.0] },
+  { title: 'Available payment methods', vector: [0.0, 0.1, 0.1, 0.9] },
+  { title: 'Forgot account password', vector: [0.0, 0.9, 0.0, 0.1] },
+  { title: 'T-shirt size guide', vector: [0.9, 0.0, 0.1, 0.0] },
 ];
-// Pertanyaan yang sama dari model baru: [pengiriman, pembayaran, akun, produk]
-const pertanyaanModelBaru = [0.8, 0.0, 0.1, 0.2];
+// The same question from the new model: [shipping, payment, account, product]
+const questionNewModel = [0.8, 0.0, 0.1, 0.2];
 
-for (const { judul, skor } of cari(pertanyaanModelBaru, faqModelLama)) {
-  console.log(`${skor.toFixed(3)}  ${judul}`);
+for (const { title, score } of search(questionNewModel, faqOldModel)) {
+  console.log(`${score.toFixed(3)}  ${title}`);
 }
 ```
 
 ```text
-0.970  Panduan ukuran kaos
-0.251  Status pengiriman terlambat
-0.251  Metode pembayaran yang tersedia
-0.119  Cara melacak nomor resi
-0.027  Lupa password akun
+0.970  T-shirt size guide
+0.251  Delivery status is late
+0.251  Available payment methods
+0.119  How to track a tracking number
+0.027  Forgot account password
 ```
 
 Nggak ada error sama sekali. Skornya tetap terlihat meyakinkan, tapi pelanggan yang paketnya belum sampai malah disodori panduan ukuran kaos. Karena itu, simpan nama model di samping setiap vektor, dan kalau kamu ganti model embedding, hitung ulang semua vektor lama.
 
 <Aside type="tip" title="Kalau dikerjakan AI agent">
-Saat agent membangun pencarian semantik, buka kode yang membuat embedding untuk dokumen dan untuk pertanyaan, lalu pastikan keduanya membaca nama model dari konstanta yang sama. Cek juga bahwa tabel penyimpanan vektor punya kolom nama model. Terakhir, coba satu pertanyaan yang jawabannya sudah kamu tahu, misalnya `paket saya belum sampai`, dan pastikan FAQ yang benar ada di urutan teratas.
+Saat agent membangun pencarian semantik, buka kode yang membuat embedding untuk dokumen dan untuk pertanyaan, lalu pastikan keduanya membaca nama model dari konstanta yang sama. Cek juga bahwa tabel penyimpanan vektor punya kolom nama model. Terakhir, coba satu pertanyaan yang jawabannya sudah kamu tahu, misalnya `my package has not arrived`, dan pastikan FAQ yang benar ada di urutan teratas.
 </Aside>
 
 ## Ringkasan

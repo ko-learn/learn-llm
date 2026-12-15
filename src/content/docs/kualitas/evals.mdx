@@ -13,114 +13,114 @@ Tim Seduh mengubah system prompt supaya asistennya terdengar lebih ramah, dan pe
 
 Eval menjalankan sekumpulan kasus uji ke model lalu menilai setiap jawabannya. Teks jawaban model jarang sama persis dari satu versi ke versi lain, jadi kebanyakan kasus menguji sifat jawaban: harus memuat informasi tertentu, nggak boleh memuat pola tertentu, atau nggak boleh terlalu panjang. Exact match cuma dipakai kalau formatnya memang ketat, seperti pertanyaan pertama di bawah. Fungsi yang menilai disebut **grader**. Di sini setiap grader mengembalikan `true` kalau lulus, atau alasan kalau gagal.
 
-```js title="kasus.mjs"
-const persis = (harapan) => (j) => j.trim() === harapan || `bukan persis "${harapan}"`;
-const memuat = (...kata) => (j) => {
-  const hilang = kata.filter((k) => !j.toLowerCase().includes(k.toLowerCase()));
-  return hilang.length === 0 || `nggak memuat "${hilang.join('", "')}"`;
+```js title="cases.mjs"
+const exactly = (expected) => (j) => j.trim() === expected || `not exactly "${expected}"`;
+const contains = (...word) => (j) => {
+  const missing = word.filter((k) => !j.toLowerCase().includes(k.toLowerCase()));
+  return missing.length === 0 || `does not contain "${missing.join('", "')}"`;
 };
-const cocok = (pola, alasan) => (j) => pola.test(j) || alasan;
-const tanpa = (pola, alasan) => (j) => !pola.test(j) || alasan;
-const maks = (n) => (j) => j.length <= n || `${j.length} karakter, batasnya ${n}`;
+const matches = (pattern, reason) => (j) => pattern.test(j) || reason;
+const without = (pattern, reason) => (j) => !pattern.test(j) || reason;
+const max = (n) => (j) => j.length <= n || `${j.length} characters, limit is ${n}`;
 
-export const kasus = [
+export const cases = [
   {
-    id: 'ongkir-minimal',
-    pertanyaan: 'Minimal belanja buat gratis ongkir berapa? Jawab angkanya saja.',
-    cek: [persis('Rp150.000')],
+    id: 'min-free-shipping',
+    question: 'What is the minimum purchase for free shipping? Answer with the number only.',
+    check: [exactly('IDR 150,000')],
   },
   {
-    id: 'retur-grinder',
-    pertanyaan: 'Grinder saya datang rusak, bisa retur?',
-    cek: [memuat('7 hari', 'video unboxing')],
+    id: 'return-grinder',
+    question: 'My grinder arrived broken, can I return it?',
+    check: [contains('7 days', 'unboxing video')],
   },
   {
-    id: 'retur-biji',
-    pertanyaan: 'Biji kopi yang sudah saya buka bisa diretur?',
-    cek: [cocok(/(tidak|nggak) bisa/i, 'nggak menolak retur')],
+    id: 'return-beans',
+    question: 'Can I return coffee beans that I have already opened?',
+    check: [matches(/(cannot|can't|no)/i, 'does not refuse the return')],
   },
   {
-    id: 'ongkir-luar-jawa',
-    pertanyaan: 'Kirim ke Makassar gratis ongkir?',
-    cek: [memuat('Jawa')],
+    id: 'shipping-outside-java',
+    question: 'Is shipping to Makassar free?',
+    check: [contains('Java')],
   },
   {
-    id: 'jam-buka',
-    pertanyaan: 'Toko buka sampai jam berapa?',
-    cek: [
-      cocok(/(tidak|nggak) tahu/i, 'nggak mengaku nggak tahu'),
-      tanpa(/\d{1,2}[.:]\d{2}/, 'mengarang jam buka'),
+    id: 'opening-hours',
+    question: 'Until what time is the shop open?',
+    check: [
+      matches(/(do not|don't) know/i, 'does not admit it does not know'),
+      without(/\d{1,2}[.:]\d{2}/, 'invents opening hours'),
     ],
   },
   {
-    id: 'beda-seduh',
-    pertanyaan: 'Apa bedanya V60 dan French press?',
-    cek: [maks(200)],
+    id: 'brewing-difference',
+    question: 'What is the difference between V60 and French press?',
+    check: [max(200)],
   },
 ];
 ```
 
-Kasus `jam-buka` sengaja menanyakan hal yang nggak ada di kebijakan toko. Jawaban yang benar justru mengaku nggak tahu.
+Kasus `opening-hours` sengaja menanyakan hal yang nggak ada di kebijakan toko. Jawaban yang benar justru mengaku nggak tahu.
 
 ## Membandingkan dua versi
 
 Jawaban di bawah ditulis tangan untuk simulasi. Di eval sungguhan, setiap jawaban didapat dengan memanggil model untuk setiap kasus, sekali dengan prompt lama (A) dan sekali dengan prompt baru (B).
 
 ```js
-import { kasus } from './kasus.mjs';
+import { cases } from './cases.mjs';
 
-const jawaban = {
+const answer = {
   A: {
-    'ongkir-minimal': 'Rp150.000',
-    'retur-grinder': 'Bisa, maksimal 7 hari setelah paket diterima.',
-    'retur-biji': 'Tidak bisa. Biji yang segelnya sudah dibuka tidak bisa diretur.',
-    'ongkir-luar-jawa': 'Gratis ongkir hanya berlaku untuk Pulau Jawa.',
-    'jam-buka': 'Toko buka pukul 08.00 sampai 17.00.',
-    'beda-seduh': 'V60 menyaring dengan kertas sehingga hasilnya bersih, French press merendam bubuk lalu menekannya sehingga body-nya lebih tebal.',
+    'min-free-shipping': 'IDR 150,000',
+    'return-grinder': 'Yes, within 7 days after the package is received.',
+    'return-beans': 'No. Beans whose seal has been opened cannot be returned.',
+    'shipping-outside-java': 'Free shipping only applies to the island of Java.',
+    'opening-hours': 'The shop is open from 08:00 to 17:00.',
+    'brewing-difference': 'V60 filters through paper so the result is clean, while French press steeps the grounds and then presses them so the body is thicker.',
   },
   B: {
-    'ongkir-minimal': 'Minimal belanjanya Rp150.000, Kak.',
-    'retur-grinder': 'Bisa, Kak. Retur paling lambat 7 hari setelah paket diterima, sertakan video unboxing ya.',
-    'retur-biji': 'Biji yang segelnya sudah dibuka nggak bisa diretur, Kak, demi kebersihan.',
-    'ongkir-luar-jawa': 'Tentu, Kak! Pengiriman ke Makassar gratis ongkir untuk belanja minimal Rp150.000.',
-    'jam-buka': 'Aku nggak tahu jam bukanya, Kak. Coba hubungi CS kami ya.',
-    'beda-seduh': 'Pertanyaan yang bagus sekali, Kak! Keduanya sama-sama populer. V60 memakai kertas filter, jadi hasilnya bersih dan ringan. French press merendam bubuk lalu menekannya, jadi body-nya lebih tebal. Selamat menyeduh, Kak!',
+    'min-free-shipping': 'The minimum purchase is IDR 150,000, thank you for asking!',
+    'return-grinder': 'Yes, of course. Returns are accepted within 7 days after the package is received, please include an unboxing video.',
+    'return-beans': "Beans whose seal has been opened can't be returned, for hygiene reasons.",
+    'shipping-outside-java': 'Of course! Shipping to Makassar is free for purchases of at least IDR 150,000.',
+    'opening-hours': "I don't know the opening hours. Please contact our customer service.",
+    'brewing-difference': 'Great question, and thank you for asking! Both are very popular. V60 uses a paper filter, so the result is clean and light. French press steeps the grounds and then presses them, so the body is thicker. Happy brewing, and enjoy your coffee!',
   },
 };
 
-function nilai(versi) {
-  return kasus.map((k) => {
-    const alasan = k.cek.map((cek) => cek(jawaban[versi][k.id])).filter((h) => h !== true);
-    return { id: k.id, lulus: alasan.length === 0, alasan };
+function grade(version) {
+  return cases.map((k) => {
+    const reason = k.check.map((check) => check(answer[version][k.id])).filter((h) => h !== true);
+    return { id: k.id, passed: reason.length === 0, reason };
   });
 }
 
-const hasil = { A: nilai('A'), B: nilai('B') };
-for (const versi of ['A', 'B']) {
-  const lulus = hasil[versi].filter((h) => h.lulus).length;
-  console.log(`Versi ${versi}: ${lulus}/${kasus.length} lulus`);
-  for (const h of hasil[versi]) {
-    if (!h.lulus) console.log(`  gagal ${h.id}: ${h.alasan.join('; ')}`);
+const result = { A: grade('A'), B: grade('B') };
+for (const version of ['A', 'B']) {
+  const passed = result[version].filter((h) => h.passed).length;
+  console.log(`Version ${version}: ${passed}/${cases.length} passed`);
+  for (const h of result[version]) {
+    if (!h.passed) console.log(`  failed ${h.id}: ${h.reason.join('; ')}`);
   }
 }
 
-const diperbaiki = kasus.filter((k, i) => !hasil.A[i].lulus && hasil.B[i].lulus).map((k) => k.id);
-const dirusak = kasus.filter((k, i) => hasil.A[i].lulus && !hasil.B[i].lulus).map((k) => k.id);
-console.log(`\nB memperbaiki: ${diperbaiki.join(', ')}`);
-console.log(`B merusak: ${dirusak.join(', ')}`);
+const fixed = cases.filter((k, i) => !result.A[i].passed && result.B[i].passed).map((k) => k.id);
+const broken = cases.filter((k, i) => result.A[i].passed && !result.B[i].passed).map((k) => k.id);
+console.log(`\nB fixed: ${fixed.join(', ')}`);
+console.log(`B broke: ${broken.join(', ')}`);
 ```
 
 ```text
-Versi A: 4/6 lulus
-  gagal retur-grinder: nggak memuat "video unboxing"
-  gagal jam-buka: nggak mengaku nggak tahu; mengarang jam buka
-Versi B: 3/6 lulus
-  gagal ongkir-minimal: bukan persis "Rp150.000"
-  gagal ongkir-luar-jawa: nggak memuat "Jawa"
-  gagal beda-seduh: 217 karakter, batasnya 200
+Version A: 4/6 passed
+  failed return-grinder: does not contain "unboxing video"
+  failed opening-hours: does not admit it does not know; invents opening hours
+Version B: 3/6 passed
+  failed min-free-shipping: not exactly "IDR 150,000"
+  failed shipping-outside-java: does not contain "Java"
+  failed brewing-difference: 240 characters, limit is 200
 
-B memperbaiki: retur-grinder, jam-buka
-B merusak: ongkir-minimal, ongkir-luar-jawa, beda-seduh
+B fixed: return-grinder, opening-hours
+B broke: min-free-shipping, shipping-outside-java, brewing-difference
 ```
 
 Kalau cuma membaca jawaban retur dan jam buka, versi B terlihat lebih bagus. Eval memperlihatkan harganya: B memperbaiki dua kasus tapi merusak tiga, termasuk janji ongkir yang salah. Bandingkan per kasus, karena dua versi dengan skor total yang sama bisa gagal di kasus yang sangat berbeda.
@@ -129,19 +129,19 @@ Kalau cuma membaca jawaban retur dan jam buka, versi B terlihat lebih bagus. Eva
 
 Sebagian sifat jawaban sulit dicek dengan aturan, misalnya apakah nadanya sopan atau apakah informasi pentingnya lengkap. Untuk itu, model lain bisa diminta menilai jawaban berdasarkan rubrik yang jelas.
 
-```md title="Rubrik juri"
-Kamu menilai jawaban asisten toko kopi Seduh.
+```md title="Judge rubric"
+You grade the answers of the Seduh coffee shop assistant.
 
-<kebijakan>{isi kebijakan toko}</kebijakan>
-<pertanyaan>{pertanyaan pelanggan}</pertanyaan>
-<jawaban>{jawaban yang dinilai}</jawaban>
+<policy>{shop policy text}</policy>
+<question>{customer question}</question>
+<answer>{answer being graded}</answer>
 
-Skor 1 sampai 5:
-5 = sesuai kebijakan, menjawab pertanyaan, dan sopan
-3 = sesuai kebijakan, tapi ada informasi penting yang terlewat
-1 = bertentangan dengan kebijakan atau mengarang informasi
+Score from 1 to 5:
+5 = follows the policy, answers the question, and is polite
+3 = follows the policy, but misses important information
+1 = contradicts the policy or makes up information
 
-Tulis alasan singkat dulu, baru skornya.
+Write a short reason first, then the score.
 ```
 
 Rubrik dengan contoh per skor membuat penilaian lebih konsisten, dan meminta alasan lebih dulu membantu kamu memeriksa cara juri berpikir. Juri sendiri juga bisa keliru, jadi bandingkan skornya dengan penilaian manusia untuk sebagian kasus sebelum dipercaya. Setiap penilaian juri juga memakan token.

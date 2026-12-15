@@ -14,36 +14,36 @@ Kamu meminta coding agent menambahkan diskon member 10% ke kode toko Seduh, dan 
 Coding agent menjalankan loop dari bab [Agent Loop](../agent-loop/) dengan tool untuk membaca file, menjalankan perintah, mengedit kode, dan menjalankan test. Setiap sesi dimulai tanpa ingatan soal proyekmu, jadi aturan proyek ditulis di file instruksi yang dibaca di awal sesi: file teks di akar proyek, misalnya `INSTRUKSI.md`. Siapkan dulu proyek kecilnya.
 
 ```bash
-mkdir toko && cd toko && git init -q
+mkdir shop && cd shop && git init -q
 ```
 
-```js title="harga.mjs"
-// Harga dalam rupiah, selalu bilangan bulat
-export function totalBelanja(items) {
-  return items.reduce((total, item) => total + item.harga * item.jumlah, 0);
+```js title="price.mjs"
+// Prices in rupiah, always integers
+export function orderTotal(items) {
+  return items.reduce((total, item) => total + item.price * item.quantity, 0);
 }
 ```
 
 ```md title="INSTRUKSI.md"
-# Toko Seduh
+# Seduh Shop
 
-## Perintah
-- Test: `node uji-harga.mjs`
+## Commands
+- Test: `node test-price.mjs`
 
-## Aturan
-- Harga dalam rupiah dan selalu bilangan bulat. Jangan simpan uang sebagai pecahan.
-- Setiap perubahan logika harga wajib disertai test di `uji-harga.mjs`.
-- Jangan membaca atau mengubah file `.env`.
+## Rules
+- Prices are in rupiah and always integers. Never store money as fractions.
+- Every change to price logic must come with a test in `test-price.mjs`.
+- Do not read or modify the `.env` file.
 ```
 
 ```bash
 git add .
-git commit -qm "Tambah perhitungan total belanja"
+git commit -qm "Add order total calculation"
 git log --oneline
 ```
 
 ```text
-cf2afac (HEAD -> main) Tambah perhitungan total belanja
+c94ea57 (HEAD -> main) Add order total calculation
 ```
 
 Isi `INSTRUKSI.md` cukup pendek: perintah test yang persis, aturan yang nggak bisa ditebak dari kode, dan larangan yang tegas.
@@ -52,50 +52,50 @@ Isi `INSTRUKSI.md` cukup pendek: perintah test yang persis, aturan yang nggak bi
 
 Tugas yang baik menyebut kapan pekerjaan dianggap selesai, dengan kriteria yang bisa dicek satu per satu, baik oleh agent maupun olehmu.
 
-```md title="Tugas"
-Tambahkan diskon member 10% di totalBelanja.
+```md title="Task"
+Add a 10% member discount to orderTotal.
 
-Kriteria selesai:
-- totalBelanja(items, { member: true }) memberi diskon 10%, dibulatkan ke rupiah terdekat.
-- Tanpa opsi member, hasilnya sama seperti sebelumnya.
-- Ada test untuk kedua kasus di uji-harga.mjs, dan node uji-harga.mjs lulus.
-- Jangan mengubah file selain harga.mjs dan uji-harga.mjs.
+Definition of done:
+- orderTotal(items, { member: true }) gives a 10% discount, rounded to the nearest rupiah.
+- Without the member option, the result is the same as before.
+- There are tests for both cases in test-price.mjs, and node test-price.mjs passes.
+- Do not change any file other than price.mjs and test-price.mjs.
 ```
 
 Kerjakan di branch terpisah supaya perubahan agent mudah dibandingkan dan mudah dibuang. Satu tugas kecil per branch juga menjaga diff-nya cukup pendek untuk benar-benar dibaca.
 
 ```bash
-git switch -c agent/diskon-member
+git switch -c agent/member-discount
 ```
 
 ```text
-Switched to a new branch 'agent/diskon-member'
+Switched to a new branch 'agent/member-discount'
 ```
 
 ## Memeriksa hasil kerja
 
 Anggap agent sudah selesai dan menulis dua file ini.
 
-```js title="harga.mjs"
-// Harga dalam rupiah, selalu bilangan bulat
-export function totalBelanja(items, { member = false } = {}) {
-  const subtotal = items.reduce((total, item) => total + item.harga * item.jumlah, 0);
+```js title="price.mjs"
+// Prices in rupiah, always integers
+export function orderTotal(items, { member = false } = {}) {
+  const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
   return member ? Math.round(subtotal * 0.9) : subtotal;
 }
 ```
 
-```js title="uji-harga.mjs"
+```js title="test-price.mjs"
 import assert from 'node:assert/strict';
-import { totalBelanja } from './harga.mjs';
+import { orderTotal } from './price.mjs';
 
-const keranjang = [
-  { harga: 95000, jumlah: 2 }, // Gayo 250 g
-  { harga: 45000, jumlah: 1 }, // filter V60
+const cart = [
+  { price: 95000, quantity: 2 }, // Gayo 250 g
+  { price: 45000, quantity: 1 }, // filter V60
 ];
 
-assert.equal(totalBelanja(keranjang), 235000);
-assert.equal(totalBelanja(keranjang, { member: true }), 211500);
-console.log('2 test lulus');
+assert.equal(orderTotal(cart), 235000);
+assert.equal(orderTotal(cart, { member: true }), 211500);
+console.log('2 tests passed');
 ```
 
 Mulai pemeriksaan dari daftar file yang berubah.
@@ -106,36 +106,36 @@ git diff --stat
 ```
 
 ```text
- M harga.mjs
-?? uji-harga.mjs
- harga.mjs | 5 +++--
+ M price.mjs
+?? test-price.mjs
+ price.mjs | 5 +++--
  1 file changed, 3 insertions(+), 2 deletions(-)
 ```
 
-`git diff --stat` cuma menghitung file yang sudah di-track, jadi `uji-harga.mjs` nggak muncul di sana. `git status` menampilkannya dengan tanda `??`. Tanpa langkah ini, file baru bisa lolos tanpa pernah kamu baca. Berikutnya, baca diff-nya dan jalankan test sendiri.
+`git diff --stat` cuma menghitung file yang sudah di-track, jadi `test-price.mjs` nggak muncul di sana. `git status` menampilkannya dengan tanda `??`. Tanpa langkah ini, file baru bisa lolos tanpa pernah kamu baca. Berikutnya, baca diff-nya dan jalankan test sendiri.
 
 ```bash
-git diff harga.mjs
-node uji-harga.mjs
+git diff price.mjs
+node test-price.mjs
 ```
 
 ```text
-diff --git a/harga.mjs b/harga.mjs
-index 5fd5b49..f76bc37 100644
---- a/harga.mjs
-+++ b/harga.mjs
+diff --git a/price.mjs b/price.mjs
+index b741cc0..9c70f74 100644
+--- a/price.mjs
++++ b/price.mjs
 @@ -1,4 +1,5 @@
- // Harga dalam rupiah, selalu bilangan bulat
--export function totalBelanja(items) {
--  return items.reduce((total, item) => total + item.harga * item.jumlah, 0);
-+export function totalBelanja(items, { member = false } = {}) {
-+  const subtotal = items.reduce((total, item) => total + item.harga * item.jumlah, 0);
+ // Prices in rupiah, always integers
+-export function orderTotal(items) {
+-  return items.reduce((total, item) => total + item.price * item.quantity, 0);
++export function orderTotal(items, { member = false } = {}) {
++  const subtotal = items.reduce((total, item) => total + item.price * item.quantity, 0);
 +  return member ? Math.round(subtotal * 0.9) : subtotal;
  }
-2 test lulus
+2 tests passed
 ```
 
-Coba ubah `0.9` menjadi `0.8` di `harga.mjs` lalu jalankan test lagi. Test-nya harus gagal. Kalau tetap lulus, test itu nggak menguji apa-apa.
+Coba ubah `0.9` menjadi `0.8` di `price.mjs` lalu jalankan test lagi. Test-nya harus gagal. Kalau tetap lulus, test itu nggak menguji apa-apa.
 
 ## Izin dan rahasia
 
@@ -144,7 +144,7 @@ Dalam mode bawaan, coding agent meminta persetujuanmu sebelum sebagian besar edi
 ```json title=".agent/settings.json"
 {
   "permissions": {
-    "allow": ["Bash(node uji-harga.mjs)"],
+    "allow": ["Bash(node test-price.mjs)"],
     "deny": ["Bash(git push *)", "Read(./.env)", "Read(./secrets/**)"]
   }
 }

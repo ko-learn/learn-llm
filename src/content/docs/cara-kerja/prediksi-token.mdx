@@ -13,20 +13,20 @@ Kirim prompt yang sama dua kali, dan jawabannya bisa beda. Penyebabnya ada di ca
 
 Di setiap langkah, model memberi skor ke setiap token di vocabulary. Skor mentah ini disebut logit, dan angkanya bisa berapa saja. Fungsi softmax mengubahnya jadi peluang: setiap skor dijadikan eksponen lalu dibagi totalnya, jadi hasilnya positif semua dan jumlahnya 100%.
 
-Contoh di bab ini memakai teks `Kopi paling enak diminum saat` dengan lima kandidat dan logit karangan sendiri. Fungsi-fungsinya disimpan di satu file supaya bisa dipakai ulang.
+Contoh di bab ini memakai teks `Coffee tastes best when` dengan lima kandidat dan logit karangan sendiri. Fungsi-fungsinya disimpan di satu file supaya bisa dipakai ulang.
 
 ```js title="sampling.mjs"
-// Ubah skor (logit) jadi peluang. Temperature membagi skor sebelum dihitung.
+// Turn scores (logits) into probabilities. Temperature divides the scores first.
 export function softmax(logit, temperature = 1) {
-  const skor = logit.map((x) => x / temperature);
-  const maks = Math.max(...skor);
-  const eksp = skor.map((x) => Math.exp(x - maks));
-  const total = eksp.reduce((a, b) => a + b, 0);
-  return eksp.map((x) => x / total);
+  const scores = logit.map((x) => x / temperature);
+  const max = Math.max(...scores);
+  const exps = scores.map((x) => Math.exp(x - max));
+  const total = exps.reduce((a, b) => a + b, 0);
+  return exps.map((x) => x / total);
 }
 
-// Generator angka acak dengan seed (mulberry32), biar hasilnya bisa diulang.
-export function acakDenganSeed(seed) {
+// Seeded random number generator (mulberry32), so results are repeatable.
+export function seededRandom(seed) {
   return function () {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -35,60 +35,60 @@ export function acakDenganSeed(seed) {
   };
 }
 
-// Ambil satu indeks sesuai peluangnya.
-export function sampel(peluang, acak) {
-  let r = acak();
-  for (let i = 0; i < peluang.length; i++) {
-    r -= peluang[i];
+// Pick one index according to its probability.
+export function sample(probabilities, random) {
+  let r = random();
+  for (let i = 0; i < probabilities.length; i++) {
+    r -= probabilities[i];
     if (r < 0) return i;
   }
-  return peluang.length - 1;
+  return probabilities.length - 1;
 }
 ```
 
 ```js
 import { softmax } from './sampling.mjs';
 
-const kandidat = ['pagi', 'hujan', 'santai', 'malam', 'begadang'];
+const candidates = ['morning', 'rain', 'chill', 'night', 'late-night'];
 const logit = [3.1, 2.6, 2.2, 1.4, 0.3];
 
-const peluang = softmax(logit);
-kandidat.forEach((k, i) => {
-  console.log(`${k.padEnd(9)} logit ${logit[i].toFixed(1)}  peluang ${(peluang[i] * 100).toFixed(1)}%`);
+const probabilities = softmax(logit);
+candidates.forEach((k, i) => {
+  console.log(`${k.padEnd(10)} logit ${logit[i].toFixed(1)}  probability ${(probabilities[i] * 100).toFixed(1)}%`);
 });
 ```
 
 ```text
-pagi      logit 3.1  peluang 44.3%
-hujan     logit 2.6  peluang 26.9%
-santai    logit 2.2  peluang 18.0%
-malam     logit 1.4  peluang 8.1%
-begadang  logit 0.3  peluang 2.7%
+morning    logit 3.1  probability 44.3%
+rain       logit 2.6  probability 26.9%
+chill      logit 2.2  probability 18.0%
+night      logit 1.4  probability 8.1%
+late-night logit 0.3  probability 2.7%
 ```
 
-Selisih logit setengah poin antara `pagi` dan `hujan` berubah jadi selisih peluang yang lumayan, karena eksponen memperbesar perbedaan. Model sungguhan menghitung ini untuk seluruh vocabulary di setiap langkah.
+Selisih logit setengah poin antara `morning` dan `rain` berubah jadi selisih peluang yang lumayan, karena eksponen memperbesar perbedaan. Model sungguhan menghitung ini untuk seluruh vocabulary di setiap langkah.
 
 ## Greedy atau sampling
 
-Greedy selalu mengambil kandidat dengan peluang terbesar. Sampling mengundi sesuai peluang, jadi `pagi` keluar kira-kira 44 dari 100 kali dan `begadang` sekitar 3 kali.
+Greedy selalu mengambil kandidat dengan peluang terbesar. Sampling mengundi sesuai peluang, jadi `morning` keluar kira-kira 44 dari 100 kali dan `late-night` sekitar 3 kali.
 
 ```js
-import { softmax, acakDenganSeed, sampel } from './sampling.mjs';
+import { softmax, seededRandom, sample } from './sampling.mjs';
 
-const kandidat = ['pagi', 'hujan', 'santai', 'malam', 'begadang'];
-const peluang = softmax([3.1, 2.6, 2.2, 1.4, 0.3]);
+const candidates = ['morning', 'rain', 'chill', 'night', 'late-night'];
+const probabilities = softmax([3.1, 2.6, 2.2, 1.4, 0.3]);
 
-const terbesar = kandidat[peluang.indexOf(Math.max(...peluang))];
-console.log(`greedy  : ${Array(8).fill(terbesar).join(' ')}`);
+const largest = candidates[probabilities.indexOf(Math.max(...probabilities))];
+console.log(`greedy  : ${Array(8).fill(largest).join(' ')}`);
 
-const acak = acakDenganSeed(17);
-const hasil = Array.from({ length: 8 }, () => kandidat[sampel(peluang, acak)]);
-console.log(`sampling: ${hasil.join(' ')}`);
+const random = seededRandom(17);
+const picks = Array.from({ length: 8 }, () => candidates[sample(probabilities, random)]);
+console.log(`sampling: ${picks.join(' ')}`);
 ```
 
 ```text
-greedy  : pagi pagi pagi pagi pagi pagi pagi pagi
-sampling: hujan pagi hujan pagi pagi santai pagi hujan
+greedy  : morning morning morning morning morning morning morning morning
+sampling: rain morning rain morning morning chill morning rain
 ```
 
 Greedy konsisten, tapi untuk teks panjang hasilnya cenderung datar dan mudah terjebak mengulang frasa yang sama. Sampling memberi variasi, dan inilah sebab prompt yang sama bisa menghasilkan jawaban berbeda. Seed di contoh ini cuma supaya hasilnya bisa diulang.
@@ -98,31 +98,31 @@ Greedy konsisten, tapi untuk teks panjang hasilnya cenderung datar dan mudah ter
 Temperature membagi setiap logit sebelum softmax. Nilai di bawah 1 memperlebar jarak antarskor, jadi kandidat teratas makin dominan. Nilai di atas 1 merapatkannya, jadi kandidat yang tadinya jarang ikut kebagian. Ketiga baris sampel di bawah memakai seed yang sama, jadi perbedaannya murni karena temperature.
 
 ```js
-import { softmax, acakDenganSeed, sampel } from './sampling.mjs';
+import { softmax, seededRandom, sample } from './sampling.mjs';
 
-const kandidat = ['pagi', 'hujan', 'santai', 'malam', 'begadang'];
+const candidates = ['morning', 'rain', 'chill', 'night', 'late-night'];
 const logit = [3.1, 2.6, 2.2, 1.4, 0.3];
 
 for (const temperature of [0.5, 1, 2]) {
-  const peluang = softmax(logit, temperature);
-  const baris = kandidat.map((k, i) => `${k} ${(peluang[i] * 100).toFixed(1)}%`);
-  const acak = acakDenganSeed(225);
-  const contoh = Array.from({ length: 6 }, () => kandidat[sampel(peluang, acak)]);
-  console.log(`T=${temperature}: ${baris.join(', ')}`);
-  console.log(`  sampel: ${contoh.join(' ')}`);
+  const probabilities = softmax(logit, temperature);
+  const row = candidates.map((k, i) => `${k} ${(probabilities[i] * 100).toFixed(1)}%`);
+  const random = seededRandom(225);
+  const samples = Array.from({ length: 6 }, () => candidates[sample(probabilities, random)]);
+  console.log(`T=${temperature}: ${row.join(', ')}`);
+  console.log(`  samples: ${samples.join(' ')}`);
 }
 ```
 
 ```text
-T=0.5: pagi 63.7%, hujan 23.4%, santai 10.5%, malam 2.1%, begadang 0.2%
-  sampel: pagi pagi pagi hujan pagi hujan
-T=1: pagi 44.3%, hujan 26.9%, santai 18.0%, malam 8.1%, begadang 2.7%
-  sampel: pagi pagi hujan santai pagi santai
-T=2: pagi 32.4%, hujan 25.2%, santai 20.6%, malam 13.8%, begadang 8.0%
-  sampel: pagi hujan hujan santai hujan malam
+T=0.5: morning 63.7%, rain 23.4%, chill 10.5%, night 2.1%, late-night 0.2%
+  samples: morning morning morning rain morning rain
+T=1: morning 44.3%, rain 26.9%, chill 18.0%, night 8.1%, late-night 2.7%
+  samples: morning morning rain chill morning chill
+T=2: morning 32.4%, rain 25.2%, chill 20.6%, night 13.8%, late-night 8.0%
+  samples: morning rain rain chill rain night
 ```
 
-Di `T=0.5`, `pagi` menang empat dari enam kali. Di `T=2`, `malam` mulai ikut muncul. Temperature rendah cocok untuk tugas yang jawabannya harus stabil, seperti mengambil data dari teks. Temperature tinggi memberi variasi untuk brainstorming, dengan risiko jawaban makin melantur.
+Di `T=0.5`, `morning` menang empat dari enam kali. Di `T=2`, `night` mulai ikut muncul. Temperature rendah cocok untuk tugas yang jawabannya harus stabil, seperti mengambil data dari teks. Temperature tinggi memberi variasi untuk brainstorming, dengan risiko jawaban makin melantur.
 
 ## Top-k, top-p, dan satu token per langkah
 
@@ -131,25 +131,25 @@ Ada dua cara lain untuk membatasi undian. Top-k cuma menyisakan k kandidat terat
 ```js
 import { softmax } from './sampling.mjs';
 
-const kandidat = ['pagi', 'hujan', 'santai', 'malam', 'begadang'];
-const peluang = softmax([3.1, 2.6, 2.2, 1.4, 0.3]);
-const urut = kandidat.map((k, i) => [k, peluang[i]]).sort((a, b) => b[1] - a[1]);
+const candidates = ['morning', 'rain', 'chill', 'night', 'late-night'];
+const probabilities = softmax([3.1, 2.6, 2.2, 1.4, 0.3]);
+const sorted = candidates.map((k, i) => [k, probabilities[i]]).sort((a, b) => b[1] - a[1]);
 
-console.log(`top-k=2  : ${urut.slice(0, 2).map(([k]) => k).join(', ')}`);
+console.log(`top-k=2  : ${sorted.slice(0, 2).map(([k]) => k).join(', ')}`);
 
 let total = 0;
-const sisa = [];
-for (const [k, p] of urut) {
-  sisa.push(k);
+const kept = [];
+for (const [k, p] of sorted) {
+  kept.push(k);
   total += p;
   if (total >= 0.9) break;
 }
-console.log(`top-p=0.9: ${sisa.join(', ')} (total ${(total * 100).toFixed(1)}%)`);
+console.log(`top-p=0.9: ${kept.join(', ')} (total ${(total * 100).toFixed(1)}%)`);
 ```
 
 ```text
-top-k=2  : pagi, hujan
-top-p=0.9: pagi, hujan, santai, malam (total 97.3%)
+top-k=2  : morning, rain
+top-p=0.9: morning, rain, chill, night (total 97.3%)
 ```
 
 Setelah satu token terpilih, token itu ditempel ke teks, lalu seluruh proses diulang untuk token berikutnya sampai model menghasilkan token penanda selesai atau batas `max_tokens` tercapai. Jawaban 300 token berarti 300 langkah seperti tadi. Karena setiap pilihan ikut menentukan langkah berikutnya, satu undian yang beda di awal bisa membawa jawaban ke arah yang jauh berbeda.
@@ -158,7 +158,7 @@ Setelah satu token terpilih, token itu ditempel ke teks, lalu seluruh proses diu
 
 Model terbaru nggak menerima `temperature`, `top_p`, dan `top_k` sama sekali: request yang menyertakan salah satunya, berapa pun nilainya, gagal dengan error 400. Pengaturan yang tersedia justru `effort`, yaitu seberapa dalam model berpikir sebelum menjawab: `low`, `medium` (bawaan), `high`, `xhigh`, atau `max`. Di Opus 5.5 proses berpikir ini selalu aktif dan token-nya ditagih sebagai output, jadi effort rendah lebih cepat dan murah, sementara effort tinggi lebih teliti untuk tugas sulit.
 
-```js title="lanjutkan.js"
+```js title="continue.js"
 import Anthropic from '@anthropic-ai/sdk';
 
 const client = new Anthropic();
@@ -166,10 +166,10 @@ const client = new Anthropic();
 const response = await client.messages.create({
   model: 'nama-model',
   max_tokens: 16000,
-  // Jangan kirim temperature, top_p, atau top_k: model ini menolaknya dengan error 400.
+  // Do not send temperature, top_p, or top_k: this model rejects them with a 400 error.
   output_config: { effort: 'low' },
   messages: [
-    { role: 'user', content: 'Lanjutkan dengan tiga kata saja: Kopi paling enak diminum saat' },
+    { role: 'user', content: 'Continue with just three words: Coffee tastes best when' },
   ],
 });
 

@@ -14,56 +14,56 @@ LLM dilatih dengan teks dalam jumlah raksasa: halaman web, buku, dokumentasi, sa
 Program di bawah meniru ide itu dalam skala super kecil. Ini mainan: ia cuma menghitung kata apa yang paling sering muncul setelah kata sebelumnya. LLM sungguhan memakai jaringan saraf dengan miliaran parameter dan memperhatikan seluruh teks sebelumnya, bukan cuma satu kata terakhir.
 
 ```js
-// Autocomplete mainan: menebak kata berikutnya dari pasangan kata (bigram).
-const dataLatih = [
-  'kopi susu ada di kedai budi',
-  'teh tarik ada di kedai sari',
-  'roti bakar ada di kedai sari',
+// Toy autocomplete: guesses the next word from word pairs (bigram).
+const trainingData = [
+  'milk coffee is served at cafe budi',
+  'pulled tea is served at cafe sari',
+  'toast is served at cafe sari',
 ];
 
-// Hitung berapa kali sebuah kata muncul tepat setelah kata lain.
-const setelah = new Map();
-for (const kalimat of dataLatih) {
-  const kata = kalimat.split(' ');
-  for (let i = 0; i < kata.length - 1; i++) {
-    const hitungan = setelah.get(kata[i]) ?? new Map();
-    hitungan.set(kata[i + 1], (hitungan.get(kata[i + 1]) ?? 0) + 1);
-    setelah.set(kata[i], hitungan);
+// Count how many times a word appears right after another word.
+const following = new Map();
+for (const sentence of trainingData) {
+  const word = sentence.split(' ');
+  for (let i = 0; i < word.length - 1; i++) {
+    const counts = following.get(word[i]) ?? new Map();
+    counts.set(word[i + 1], (counts.get(word[i + 1]) ?? 0) + 1);
+    following.set(word[i], counts);
   }
 }
 
-function tebak(kata) {
-  const kandidat = [...(setelah.get(kata) ?? [])].sort((a, b) => b[1] - a[1]);
-  return kandidat.length > 0 ? kandidat[0][0] : null;
+function guess(word) {
+  const candidates = [...(following.get(word) ?? [])].sort((a, b) => b[1] - a[1]);
+  return candidates.length > 0 ? candidates[0][0] : null;
 }
 
-function lanjutkan(awal) {
-  const hasil = [awal];
-  let berikutnya = tebak(awal);
-  while (berikutnya !== null && hasil.length < 10) {
-    hasil.push(berikutnya);
-    berikutnya = tebak(berikutnya);
+function continueFrom(start) {
+  const result = [start];
+  let next = guess(start);
+  while (next !== null && result.length < 10) {
+    result.push(next);
+    next = guess(next);
   }
-  return hasil.join(' ');
+  return result.join(' ');
 }
 
-const setelahKedai = [...setelah.get('kedai')].map(([kata, n]) => `${kata} (${n}x)`);
-console.log(`setelah "kedai": ${setelahKedai.join(', ')}`);
-console.log(lanjutkan('teh'));
-console.log(lanjutkan('kopi'));
+const afterCafe = [...following.get('cafe')].map(([word, n]) => `${word} (${n}x)`);
+console.log(`after "cafe": ${afterCafe.join(', ')}`);
+console.log(continueFrom('pulled'));
+console.log(continueFrom('milk'));
 ```
 
 ```text
-setelah "kedai": budi (1x), sari (2x)
-teh tarik ada di kedai sari
-kopi susu ada di kedai sari
+after "cafe": budi (1x), sari (2x)
+pulled tea is served at cafe sari
+milk coffee is served at cafe sari
 ```
 
-Tebakan untuk `teh` cocok dengan data. Untuk `kopi`, hasilnya `kopi susu ada di kedai sari`, padahal di data latih kopi susu cuma dijual di kedai Budi. `sari` menang karena muncul dua kali setelah `kedai`, sementara `budi` cuma sekali. Kalimatnya lancar, yakin, dan salah. LLM sungguhan jauh lebih pintar, tapi akarnya mirip: model menyusun teks yang terdengar masuk akal, dan nggak ada langkah yang mengecek kebenarannya.
+Tebakan untuk `pulled` cocok dengan data. Untuk `milk`, hasilnya `milk coffee is served at cafe sari`, padahal di data latih milk coffee cuma dijual di cafe Budi. `sari` menang karena muncul dua kali setelah `cafe`, sementara `budi` cuma sekali. Kalimatnya lancar, yakin, dan salah. LLM sungguhan jauh lebih pintar, tapi akarnya mirip: model menyusun teks yang terdengar masuk akal, dan nggak ada langkah yang mengecek kebenarannya.
 
 ## Dari penebak teks ke asisten
 
-Hasil pelatihan tadi disebut base model. Ia pandai melanjutkan teks, tapi belum tentu menjawab: diberi `Pertanyaan: berapa ongkir ke Bandung?`, bisa jadi ia malah menulis tiga pertanyaan lain, karena di internet daftar pertanyaan memang sering muncul berderet.
+Hasil pelatihan tadi disebut base model. Ia pandai melanjutkan teks, tapi belum tentu menjawab: diberi `Question: how much is shipping to Bandung?`, bisa jadi ia malah menulis tiga pertanyaan lain, karena di internet daftar pertanyaan memang sering muncul berderet.
 
 Supaya berguna sebagai asisten, model dilatih lagi dengan contoh percakapan dan umpan balik manusia tentang jawaban mana yang lebih membantu, jujur, dan aman. Dari tahap inilah model belajar mengikuti instruksi dan menolak permintaan berbahaya. Mesinnya tetap sama, menebak token berikutnya, dan bab [Token](../../cara-kerja/token/) serta [Memilih Token Berikutnya](../../cara-kerja/prediksi-token/) membedahnya lebih jauh.
 

@@ -11,16 +11,16 @@ Program toko online-mu menerima pesan pelanggan dan harus mencatat pesanannya ke
 
 ## Minta JSON yang jelas
 
-Kalimat seperti `Baik, pesanannya dua kantong arabika ke Bandung` enak dibaca manusia, tapi susah diolah kode. Minta JSON, dan sebutkan bentuknya persis: nama field, tipe setiap field, dan larangan menambahkan teks lain.
+Kalimat seperti `Okay, your order of two bags of arabica to Bandung` enak dibaca manusia, tapi susah diolah kode. Minta JSON, dan sebutkan bentuknya persis: nama field, tipe setiap field, dan larangan menambahkan teks lain.
 
 ```text title="Prompt"
-Ambil data pesanan dari pesan pelanggan di dalam tag <pesan>.
-Balas hanya dengan satu objek JSON tanpa teks lain, dengan bentuk:
-{"produk": string, "jumlah": integer, "kota": string}
+Extract the order data from the customer message inside the <message> tag.
+Reply with a single JSON object and no other text, in this shape:
+{"product": string, "quantity": integer, "city": string}
 
-<pesan>
-Mau pesan 2 kantong arabika 250 gram ya, kirim ke Bandung.
-</pesan>
+<message>
+I would like to order 2 bags of arabica 250 gram, ship to Bandung.
+</message>
 ```
 
 ## Validasi di sisi kamu
@@ -28,94 +28,94 @@ Mau pesan 2 kantong arabika 250 gram ya, kirim ke Bandung.
 Walaupun sudah diminta dengan jelas, model sesekali tetap meleset: field hilang, tipe salah, atau ada kalimat pembuka sebelum JSON-nya. Karena itu, setiap output dicek dulu sebelum dipakai. Program ini memeriksa empat contoh output dengan validator buatan sendiri.
 
 ```js
-// Skema kecil: nama field dan tipe yang diharapkan.
-const skema = { produk: 'string', jumlah: 'integer', kota: 'string' };
+// A small schema: field names and expected types.
+const schema = { product: 'string', quantity: 'integer', city: 'string' };
 
-function validasi(teks) {
+function validate(text) {
   let data;
   try {
-    data = JSON.parse(teks);
+    data = JSON.parse(text);
   } catch {
-    return ['bukan JSON valid'];
+    return ['not valid JSON'];
   }
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) return ['bukan objek JSON'];
-  const masalah = [];
-  for (const [field, tipe] of Object.entries(skema)) {
-    const cocok = tipe === 'integer' ? Number.isInteger(data[field]) : typeof data[field] === tipe;
-    if (!(field in data)) masalah.push(`field "${field}" nggak ada`);
-    else if (!cocok) masalah.push(`field "${field}" harus ${tipe}`);
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return ['not a JSON object'];
+  const problems = [];
+  for (const [field, type] of Object.entries(schema)) {
+    const matches = type === 'integer' ? Number.isInteger(data[field]) : typeof data[field] === type;
+    if (!(field in data)) problems.push(`field "${field}" is missing`);
+    else if (!matches) problems.push(`field "${field}" must be ${type}`);
   }
-  return masalah;
+  return problems;
 }
 
-const outputModel = [
-  '{"produk": "arabika 250 gram", "jumlah": 2, "kota": "Bandung"}',
-  '{"produk": "robusta 1 kg", "kota": "Medan"}',
-  '{"produk": "arabika 250 gram", "jumlah": "dua", "kota": "Bandung"}',
-  'Tentu! Ini datanya: {"produk": "kopi susu", "jumlah": 1, "kota": "Bogor"}',
+const modelOutputs = [
+  '{"product": "arabica 250 gram", "quantity": 2, "city": "Bandung"}',
+  '{"product": "robusta 1 kg", "city": "Medan"}',
+  '{"product": "arabica 250 gram", "quantity": "two", "city": "Bandung"}',
+  'Sure! Here is the data: {"product": "milk coffee", "quantity": 1, "city": "Bogor"}',
 ];
 
-outputModel.forEach((teks, i) => {
-  const masalah = validasi(teks);
-  console.log(`output ${i + 1}: ${masalah.length === 0 ? 'lolos' : `ditolak, ${masalah.join('; ')}`}`);
+modelOutputs.forEach((text, i) => {
+  const problems = validate(text);
+  console.log(`output ${i + 1}: ${problems.length === 0 ? 'passed' : `rejected, ${problems.join('; ')}`}`);
 });
 ```
 
 ```text
-output 1: lolos
-output 2: ditolak, field "jumlah" nggak ada
-output 3: ditolak, field "jumlah" harus integer
-output 4: ditolak, bukan JSON valid
+output 1: passed
+output 2: rejected, field "quantity" is missing
+output 3: rejected, field "quantity" must be integer
+output 4: rejected, not valid JSON
 ```
 
-Output keempat isinya benar, tapi kalimat `Tentu! Ini datanya:` di depannya bikin `JSON.parse` gagal. Output yang ditolak bisa dikirim ulang ke model bersama pesan kesalahannya, atau diteruskan ke manusia. Untuk skema yang lebih besar, library validasi seperti Zod lebih praktis daripada validator buatan sendiri.
+Output keempat isinya benar, tapi kalimat `Sure! Here is the data:` di depannya bikin `JSON.parse` gagal. Output yang ditolak bisa dikirim ulang ke model bersama pesan kesalahannya, atau diteruskan ke manusia. Untuk skema yang lebih besar, library validasi seperti Zod lebih praktis daripada validator buatan sendiri.
 
 ## Structured outputs di API
 
 API model punya fitur structured outputs. Kamu memberikan JSON Schema lewat `output_config.format`, lalu jawaban model dibatasi supaya mengikuti skema itu. Selama jawabannya selesai dengan normal, kalimat pembuka atau field yang hilang seperti tadi nggak akan muncul.
 
-```js title="pesanan.js"
+```js title="order.js"
 import Anthropic from '@anthropic-ai/sdk';
 
 const client = new Anthropic();
 
-const skemaPesanan = {
+const orderSchema = {
   type: 'object',
   properties: {
-    produk: { type: 'string' },
-    jumlah: { type: 'integer' },
-    kota: { type: 'string' },
+    product: { type: 'string' },
+    quantity: { type: 'integer' },
+    city: { type: 'string' },
   },
-  required: ['produk', 'jumlah', 'kota'],
+  required: ['product', 'quantity', 'city'],
   additionalProperties: false,
 };
 
 const response = await client.messages.create({
   model: 'nama-model',
   max_tokens: 16000,
-  output_config: { format: { type: 'json_schema', schema: skemaPesanan } },
+  output_config: { format: { type: 'json_schema', schema: orderSchema } },
   messages: [
     {
       role: 'user',
-      content: 'Ambil data pesanan dari pesan ini: Mau pesan 2 kantong arabika 250 gram ya, kirim ke Bandung.',
+      content: 'Extract the order data from this message: I would like to order 2 bags of arabica 250 gram, ship to Bandung.',
     },
   ],
 });
 
-// Jawaban yang ditolak (refusal) atau terpotong (max_tokens) bisa nggak sesuai skema.
+// A refused (refusal) or truncated (max_tokens) answer may not match the schema.
 if (response.stop_reason !== 'end_turn') {
-  throw new Error(`Jawaban nggak lengkap: ${response.stop_reason}`);
+  throw new Error(`Incomplete answer: ${response.stop_reason}`);
 }
-const teks = response.content.find((block) => block.type === 'text').text;
-const pesanan = JSON.parse(teks);
-console.log(pesanan.produk, pesanan.jumlah, pesanan.kota);
+const text = response.content.find((block) => block.type === 'text').text;
+const order = JSON.parse(text);
+console.log(order.product, order.quantity, order.city);
 ```
 
 Setiap objek di skema wajib punya `additionalProperties: false`. Nggak semua fitur JSON Schema didukung: batasan angka seperti `minimum` dan `maximum`, batas panjang teks seperti `minLength` dan `maxLength`, serta skema rekursif nggak bisa dipakai. Kalau kamu memakai Zod, `client.messages.parse()` bersama helper `zodOutputFormat` dari `@anthropic-ai/sdk/helpers/zod` membuat skema dari definisi Zod dan mengembalikan hasilnya di `parsed_output`, yang bernilai `null` kalau parsing gagal.
 
 ## Tetap validasi
 
-Structured outputs menjamin bentuk, tapi isinya belum tentu benar. Skema tadi tetap mengizinkan `jumlah` bernilai 0 atau minus, karena `minimum` nggak didukung, dan nama kota yang salah ketik tetap lolos. Field wajib juga punya jebakan: kalau pelanggan nggak menyebut jumlah, model tetap harus mengisi sesuatu. Aturan seperti `jumlah` minimal 1 tetap dicek di kodemu, dan untuk informasi yang mungkin nggak ada di pesan, tambahkan cara bagi model untuk melaporkannya, misalnya field `jumlahDisebut` bertipe boolean.
+Structured outputs menjamin bentuk, tapi isinya belum tentu benar. Skema tadi tetap mengizinkan `quantity` bernilai 0 atau minus, karena `minimum` nggak didukung, dan nama kota yang salah ketik tetap lolos. Field wajib juga punya jebakan: kalau pelanggan nggak menyebut jumlah, model tetap harus mengisi sesuatu. Aturan seperti `quantity` minimal 1 tetap dicek di kodemu, dan untuk informasi yang mungkin nggak ada di pesan, tambahkan cara bagi model untuk melaporkannya, misalnya field `quantityMentioned` bertipe boolean.
 
 <Aside type="tip" title="Kalau dikerjakan AI agent">
 Saat agent menulis kode yang membaca JSON dari model, cari setiap `JSON.parse(` dan pastikan ada pengecekan `stop_reason` sebelumnya dan validasi isi sesudahnya. Cek juga setiap objek di skema punya `additionalProperties: false`. Lalu coba satu pesan yang nggak menyebut jumlah, dan lihat apakah program menangkapnya atau diam-diam mencatat angka karangan.

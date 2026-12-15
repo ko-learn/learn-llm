@@ -20,20 +20,20 @@ Risikonya paling besar untuk detail yang jarang muncul di data latih: angka, tan
 Cara paling efektif: tempelkan dokumen sumbernya di prompt dan minta model menjawab dari situ saja. Minta juga kutipan persis untuk setiap fakta, supaya jawabannya bisa diperiksa. Terakhir, beri jalan keluar yang jelas kalau jawabannya nggak ada di sumber. Tanpa izin itu, model cenderung tetap memberi jawaban.
 
 ```text title="Prompt"
-<kebijakan>
-Kebijakan retur Seduh:
-Barang bisa dikembalikan paling lambat 7 hari setelah diterima.
-Ongkos kirim retur ditanggung pembeli, kecuali barang yang diterima rusak.
-Dana dikembalikan ke metode pembayaran awal dalam 3 hari kerja setelah barang kami terima.
-</kebijakan>
+<policy>
+Seduh return policy:
+Items can be returned within 7 days after they are received.
+Return shipping is paid by the buyer, unless the item received is damaged.
+Refunds go to the original payment method within 3 business days after we receive the item.
+</policy>
 
-Jawab pertanyaan pelanggan hanya berdasarkan kebijakan di atas.
-Untuk setiap fakta yang kamu sebut, sertakan kutipan persis dari kebijakan dalam tanda kutip.
-Kalau jawabannya tidak ada di kebijakan, jawab "Saya tidak tahu, pertanyaan ini akan saya teruskan ke tim kami."
+Answer the customer's question based only on the policy above.
+For every fact you state, include an exact quote from the policy in quotation marks.
+If the answer is not in the policy, answer "I do not know, I will pass this question on to our team."
 
-<pertanyaan>
-Kopi saya datang dalam keadaan rusak. Masih bisa retur? Berapa lama uangnya kembali?
-</pertanyaan>
+<question>
+My coffee arrived damaged. Can I still return it? How long until I get my money back?
+</question>
 ```
 
 ## Cek kutipan dengan kode
@@ -41,34 +41,34 @@ Kopi saya datang dalam keadaan rusak. Masih bisa retur? Berapa lama uangnya kemb
 Karena kutipannya harus persis, kode bisa memeriksanya. Program ini mengambil setiap teks di antara tanda kutip dari jawaban simulasi, lalu mencarinya di sumber setelah spasi dan huruf besar-kecil disamakan.
 
 ```js
-const sumber = `Kebijakan retur Seduh:
-Barang bisa dikembalikan paling lambat 7 hari setelah diterima.
-Ongkos kirim retur ditanggung pembeli, kecuali barang yang diterima rusak.
-Dana dikembalikan ke metode pembayaran awal dalam 3 hari kerja setelah barang kami terima.`;
+const source = `Seduh return policy:
+Items can be returned within 7 days after they are received.
+Return shipping is paid by the buyer, unless the item received is damaged.
+Refunds go to the original payment method within 3 business days after we receive the item.`;
 
-// Jawaban simulasi dari model, lengkap dengan kutipan dalam tanda kutip.
-const jawaban = `Masih bisa. "Barang bisa dikembalikan paling lambat 7 hari setelah diterima."
-Karena kopinya rusak, ongkirnya nggak kamu tanggung: "Ongkos kirim retur ditanggung pembeli,
-kecuali barang yang diterima rusak." Uangnya juga cepat kembali, karena "Dana dikembalikan
-dalam 1 hari kerja."`;
+// Simulated answer from the model, complete with quotes in quotation marks.
+const answer = `Yes, you can. "Items can be returned within 7 days after they are received."
+Since the coffee is damaged, you do not pay for shipping: "Return shipping is paid by the buyer,
+unless the item received is damaged." Your money also comes back quickly, because "Refunds are
+issued within 1 business day."`;
 
-// Samakan spasi dan huruf besar-kecil supaya perbedaan format nggak dihitung.
-const rapikan = (teks) => teks.replace(/\s+/g, ' ').trim().toLowerCase();
-const sumberRapi = rapikan(sumber);
+// Normalize whitespace and letter case so formatting differences do not count.
+const normalize = (text) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+const normalizedSource = normalize(source);
 
-const kutipan = [...jawaban.matchAll(/"([^"]+)"/g)].map((m) => m[1].replace(/\s+/g, ' '));
-const hasil = kutipan.map((k) => ({ k, ada: sumberRapi.includes(rapikan(k)) }));
+const quotes = [...answer.matchAll(/"([^"]+)"/g)].map((m) => m[1].replace(/\s+/g, ' '));
+const result = quotes.map((k) => ({ k, found: normalizedSource.includes(normalize(k)) }));
 
-for (const { k, ada } of hasil) console.log(`${(ada ? 'ada' : 'NGGAK ADA').padEnd(9)}  ${k}`);
-const gagal = hasil.filter((h) => !h.ada).length;
-console.log(gagal === 0 ? 'semua kutipan ada di sumber' : `${gagal} kutipan nggak ditemukan, jawaban ditahan untuk dicek manusia`);
+for (const { k, found } of result) console.log(`${(found ? 'found' : 'MISSING').padEnd(9)}  ${k}`);
+const failed = result.filter((h) => !h.found).length;
+console.log(failed === 0 ? 'all quotes found in the source' : `${failed} quotes not found, answer held for human review`);
 ```
 
 ```text
-ada        Barang bisa dikembalikan paling lambat 7 hari setelah diterima.
-ada        Ongkos kirim retur ditanggung pembeli, kecuali barang yang diterima rusak.
-NGGAK ADA  Dana dikembalikan dalam 1 hari kerja.
-1 kutipan nggak ditemukan, jawaban ditahan untuk dicek manusia
+found      Items can be returned within 7 days after they are received.
+found      Return shipping is paid by the buyer, unless the item received is damaged.
+MISSING    Refunds are issued within 1 business day.
+1 quotes not found, answer held for human review
 ```
 
 Kutipan ketiga terdengar wajar, tapi kalimat itu nggak pernah ada di kebijakan, dan angkanya pun beda dari sumber yang menyebut 3 hari kerja. Pengecekan ini murah dan bisa jalan otomatis sebelum jawaban dikirim ke pelanggan. Batasnya, kutipan yang cocok cuma membuktikan kalimatnya ada di sumber. Kesimpulan yang ditarik model dari kalimat itu tetap bisa keliru.
@@ -80,7 +80,7 @@ Untuk fakta di luar dokumen yang kamu punya, beri model tool untuk mencari, misa
 Untuk keputusan yang berisiko, seperti refund bernilai besar, informasi kesehatan, atau urusan hukum, tetap libatkan manusia. Model menyusun draf dan menunjukkan sumbernya, lalu orang yang berwenang memeriksa dan memutuskan.
 
 <Aside type="tip" title="Kalau dikerjakan AI agent">
-Coding agent juga bisa mengarang path file, nama fungsi, atau nama paket yang mirip paket asli. Sebelum menjalankan `npm install` untuk paket yang disarankan agent, jalankan `npm view nama-paket name repository.url time.created`. Paket yang nggak ada menghasilkan `npm error code E404`, dan paket yang baru dibuat beberapa hari lalu patut dicurigai. Untuk fungsi yang dipanggil agent, jalankan `git grep -n "namaFungsi"` dan pastikan definisinya benar-benar ada.
+Coding agent juga bisa mengarang path file, nama fungsi, atau nama paket yang mirip paket asli. Sebelum menjalankan `npm install` untuk paket yang disarankan agent, jalankan `npm view name-paket name repository.url time.created`. Paket yang nggak ada menghasilkan `npm error code E404`, dan paket yang baru dibuat beberapa hari lalu patut dicurigai. Untuk fungsi yang dipanggil agent, jalankan `git grep -n "namaFungsi"` dan pastikan definisinya benar-benar ada.
 </Aside>
 
 ## Ringkasan

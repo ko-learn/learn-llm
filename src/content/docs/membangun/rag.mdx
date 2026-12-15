@@ -13,55 +13,55 @@ Kebijakan retur, pengiriman, dan garansi Seduh tersimpan di beberapa dokumen int
 
 RAG (retrieval-augmented generation) menambal kekurangan itu: cari potongan dokumen yang relevan, tempel di prompt, lalu minta model menjawab dari situ. Dokumen dipecah dulu menjadi potongan kecil yang disebut **chunk**, di sini satu paragraf per chunk, lalu setiap chunk diubah menjadi vektor. Sistem sungguhan memakai model [embedding](../../cara-kerja/embedding/). Modul di bawah cuma menghitung kata (bag-of-words) supaya bisa jalan tanpa API.
 
-```js title="dokumen.mjs"
-// Kebijakan toko Seduh. Setiap paragraf menjadi satu chunk.
-export const dokumen = [
+```js title="documents.mjs"
+// Seduh shop policy. Each paragraph becomes one chunk.
+export const documents = [
   {
-    id: 'retur',
-    isi: `Retur diterima paling lambat 7 hari setelah paket diterima. Barang harus lengkap dengan kemasan aslinya.
+    id: 'returns',
+    content: `A return is accepted within 7 days after the package is received. The item must be complete with its original packaging.
 
-Biji kopi yang segelnya sudah dibuka tidak bisa diretur karena alasan kebersihan.
+Coffee beans whose seal has been opened cannot be returned for hygiene reasons.
 
-Untuk grinder dan alat seduh yang rusak saat tiba, retur wajib disertai video unboxing. Ongkos kirim retur ditanggung Seduh.`,
+If a grinder or brewing tool arrives damaged, a return requires an unboxing video. Return shipping is paid by Seduh.`,
   },
   {
-    id: 'kirim',
-    isi: `Pesanan yang dibayar sebelum pukul 14.00 dikirim di hari yang sama.
+    id: 'shipping',
+    content: `Orders paid before 14:00 ship on the same day.
 
-Gratis ongkir untuk belanja minimal Rp150.000 ke seluruh Pulau Jawa.
+Free shipping for purchases of at least IDR 150,000 across the whole island of Java.
 
-Pengiriman ke luar Jawa memakan waktu 3 sampai 5 hari kerja.`,
+Shipping outside Java takes 3 to 5 business days.`,
   },
   {
-    id: 'garansi',
-    isi: `Grinder listrik bergaransi 1 tahun untuk kerusakan mesin. Klaim garansi butuh nota pembelian.
+    id: 'warranty',
+    content: `An electric grinder has a 1-year warranty for machine defects. A warranty claim needs a proof of purchase.
 
-Burr yang tumpul karena pemakaian wajar tidak termasuk garansi.`,
+Burrs that become dull from normal use are not covered by the warranty.`,
   },
 ];
 
-// Pecah per paragraf dengan id seperti retur-1, retur-2, ...
-export const chunks = dokumen.flatMap((d) =>
-  d.isi.split('\n\n').map((teks, i) => ({ id: `${d.id}-${i + 1}`, teks })),
+// Split by paragraph with ids like returns-1, returns-2, ...
+export const chunks = documents.flatMap((d) =>
+  d.content.split('\n\n').map((text, i) => ({ id: `${d.id}-${i + 1}`, text })),
 );
 
 const STOPWORDS = new Set([
-  'yang', 'dan', 'di', 'ke', 'dari', 'untuk', 'dengan', 'saat', 'waktu',
-  'bisa', 'tidak', 'nggak', 'harus', 'sudah', 'karena', 'saya', 'mau',
+  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'is', 'are', 'be', 'for', 'from', 'with', 'that',
+  'it', 'my', 'i', 'can', 'at', 'in', 'on', 'by', 'if', 'has', 'must', 'not', 'its', 'whose', 'across', 'within', 'after', 'before',
 ]);
 
-function kataKata(teks) {
-  return teks
+function words(text) {
+  return text
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter((k) => k && !STOPWORDS.has(k));
 }
 
-// "Embedding" mainan: berapa kali setiap kata muncul
-export function vektor(teks) {
+// Toy "embedding": how many times each word appears
+export function vector(text) {
   const v = new Map();
-  for (const k of kataKata(teks)) v.set(k, (v.get(k) ?? 0) + 1);
+  for (const k of words(text)) v.set(k, (v.get(k) ?? 0) + 1);
   return v;
 }
 
@@ -72,31 +72,31 @@ export function cosine(a, b) {
   return dot / (Math.hypot(...a.values()) * Math.hypot(...b.values()));
 }
 
-export function cari(pertanyaan, k = 3) {
-  const q = vektor(pertanyaan);
+export function search(question, k = 3) {
+  const q = vector(question);
   return chunks
-    .map((c) => ({ ...c, skor: cosine(q, vektor(c.teks)) }))
-    .filter((c) => c.skor > 0)
-    .sort((a, b) => b.skor - a.skor)
+    .map((c) => ({ ...c, score: cosine(q, vector(c.text)) }))
+    .filter((c) => c.score > 0)
+    .sort((a, b) => b.score - a.score)
     .slice(0, k);
 }
 ```
 
 ```js
-import { chunks } from './dokumen.mjs';
+import { chunks } from './documents.mjs';
 
-for (const c of chunks) console.log(`${c.id.padEnd(10)}${c.teks}`);
+for (const c of chunks) console.log(`${c.id.padEnd(12)}${c.text}`);
 ```
 
 ```text
-retur-1   Retur diterima paling lambat 7 hari setelah paket diterima. Barang harus lengkap dengan kemasan aslinya.
-retur-2   Biji kopi yang segelnya sudah dibuka tidak bisa diretur karena alasan kebersihan.
-retur-3   Untuk grinder dan alat seduh yang rusak saat tiba, retur wajib disertai video unboxing. Ongkos kirim retur ditanggung Seduh.
-kirim-1   Pesanan yang dibayar sebelum pukul 14.00 dikirim di hari yang sama.
-kirim-2   Gratis ongkir untuk belanja minimal Rp150.000 ke seluruh Pulau Jawa.
-kirim-3   Pengiriman ke luar Jawa memakan waktu 3 sampai 5 hari kerja.
-garansi-1 Grinder listrik bergaransi 1 tahun untuk kerusakan mesin. Klaim garansi butuh nota pembelian.
-garansi-2 Burr yang tumpul karena pemakaian wajar tidak termasuk garansi.
+returns-1   A return is accepted within 7 days after the package is received. The item must be complete with its original packaging.
+returns-2   Coffee beans whose seal has been opened cannot be returned for hygiene reasons.
+returns-3   If a grinder or brewing tool arrives damaged, a return requires an unboxing video. Return shipping is paid by Seduh.
+shipping-1  Orders paid before 14:00 ship on the same day.
+shipping-2  Free shipping for purchases of at least IDR 150,000 across the whole island of Java.
+shipping-3  Shipping outside Java takes 3 to 5 business days.
+warranty-1  An electric grinder has a 1-year warranty for machine defects. A warranty claim needs a proof of purchase.
+warranty-2  Burrs that become dull from normal use are not covered by the warranty.
 ```
 
 Di produksi, vektor setiap chunk dihitung sekali lalu disimpan, biasanya di vector database, dan baru dihitung ulang saat dokumennya berubah.
@@ -106,62 +106,62 @@ Di produksi, vektor setiap chunk dihitung sekali lalu disimpan, biasanya di vect
 Pertanyaan pelanggan diubah menjadi vektor dengan cara yang sama, dibandingkan dengan semua chunk memakai cosine similarity, lalu tiga skor tertinggi diambil.
 
 ```js
-import { cari } from './dokumen.mjs';
+import { search } from './documents.mjs';
 
-const pertanyaan = 'Grinder saya rusak waktu datang. Bisa retur nggak?';
-for (const c of cari(pertanyaan)) {
-  console.log(`${c.skor.toFixed(3)}  ${c.id.padEnd(10)}${c.teks}`);
+const question = 'My grinder arrived damaged. Can I return it?';
+for (const c of search(question)) {
+  console.log(`${c.score.toFixed(3)}  ${c.id.padEnd(12)}${c.text}`);
 }
 ```
 
 ```text
-0.459  retur-3   Untuk grinder dan alat seduh yang rusak saat tiba, retur wajib disertai video unboxing. Ongkos kirim retur ditanggung Seduh.
-0.144  garansi-1 Grinder listrik bergaransi 1 tahun untuk kerusakan mesin. Klaim garansi butuh nota pembelian.
-0.129  retur-1   Retur diterima paling lambat 7 hari setelah paket diterima. Barang harus lengkap dengan kemasan aslinya.
+0.516  returns-3   If a grinder or brewing tool arrives damaged, a return requires an unboxing video. Return shipping is paid by Seduh.
+0.158  returns-1   A return is accepted within 7 days after the package is received. The item must be complete with its original packaging.
+0.134  warranty-1  An electric grinder has a 1-year warranty for machine defects. A warranty claim needs a proof of purchase.
 ```
 
-`retur-3` paling cocok karena memuat grinder, rusak, dan retur. `garansi-1` ikut terambil cuma karena menyebut grinder. Chunk berlebih seperti ini masih aman, asal aturan 7 hari di `retur-1` juga terbawa.
+`returns-3` paling cocok karena memuat grinder, damaged, dan return. `warranty-1` ikut terambil cuma karena menyebut grinder. Chunk berlebih seperti ini masih aman, asal aturan 7 hari di `returns-1` juga terbawa.
 
 ## Menyusun prompt
 
-Chunk terpilih dibungkus tag `<dokumen>` beserta id-nya, supaya model bisa memisahkan data dari instruksi dan menyebut sumbernya.
+Chunk terpilih dibungkus tag `<documents>` beserta id-nya, supaya model bisa memisahkan data dari instruksi dan menyebut sumbernya.
 
 ```js
-import { cari } from './dokumen.mjs';
+import { search } from './documents.mjs';
 
-function susunPrompt(pertanyaan) {
-  const konteks = cari(pertanyaan)
-    .map((c) => `<dokumen id="${c.id}">\n${c.teks}\n</dokumen>`)
+function buildPrompt(question) {
+  const context = search(question)
+    .map((c) => `<document id="${c.id}">\n${c.text}\n</document>`)
     .join('\n');
 
-  return `${konteks}
+  return `${context}
 
-Jawab pertanyaan pelanggan hanya dari dokumen di atas.
-Tulis id dokumen yang kamu pakai dalam kurung siku, misalnya [retur-1].
-Kalau jawabannya nggak ada di dokumen, katakan kamu nggak tahu dan sarankan menghubungi CS.
+Answer the customer's question using only the documents above.
+Write the ids of the documents you used in square brackets, for example [returns-1].
+If the answer is not in the documents, say you do not know and suggest contacting customer service.
 
-Pertanyaan: ${pertanyaan}`;
+Question: ${question}`;
 }
 
-console.log(susunPrompt('Grinder saya rusak waktu datang. Bisa retur nggak?'));
+console.log(buildPrompt('My grinder arrived damaged. Can I return it?'));
 ```
 
 ```text
-<dokumen id="retur-3">
-Untuk grinder dan alat seduh yang rusak saat tiba, retur wajib disertai video unboxing. Ongkos kirim retur ditanggung Seduh.
-</dokumen>
-<dokumen id="garansi-1">
-Grinder listrik bergaransi 1 tahun untuk kerusakan mesin. Klaim garansi butuh nota pembelian.
-</dokumen>
-<dokumen id="retur-1">
-Retur diterima paling lambat 7 hari setelah paket diterima. Barang harus lengkap dengan kemasan aslinya.
-</dokumen>
+<document id="returns-3">
+If a grinder or brewing tool arrives damaged, a return requires an unboxing video. Return shipping is paid by Seduh.
+</document>
+<document id="returns-1">
+A return is accepted within 7 days after the package is received. The item must be complete with its original packaging.
+</document>
+<document id="warranty-1">
+An electric grinder has a 1-year warranty for machine defects. A warranty claim needs a proof of purchase.
+</document>
 
-Jawab pertanyaan pelanggan hanya dari dokumen di atas.
-Tulis id dokumen yang kamu pakai dalam kurung siku, misalnya [retur-1].
-Kalau jawabannya nggak ada di dokumen, katakan kamu nggak tahu dan sarankan menghubungi CS.
+Answer the customer's question using only the documents above.
+Write the ids of the documents you used in square brackets, for example [returns-1].
+If the answer is not in the documents, say you do not know and suggest contacting customer service.
 
-Pertanyaan: Grinder saya rusak waktu datang. Bisa retur nggak?
+Question: My grinder arrived damaged. Can I return it?
 ```
 
 Instruksi "hanya dari dokumen" menahan model supaya nggak menambal dengan pengetahuan umum. Id dalam kurung siku memudahkan kamu mengecek setiap klaim, dan izin menjawab "nggak tahu" mengurangi jawaban karangan (lihat [Halusinasi](../../prompting/halusinasi/)). Prompt ini dikirim sebagai pesan `user` seperti di bab [Memanggil API](../api-dasar/).
@@ -171,19 +171,19 @@ Instruksi "hanya dari dokumen" menahan model supaya nggak menambal dengan penget
 Pelanggan lain menanyakan hal yang sama dengan kata-kata berbeda.
 
 ```js
-import { cari, vektor } from './dokumen.mjs';
+import { search, vector } from './documents.mjs';
 
-const pertanyaan = 'Penggiling kopiku cacat dari sananya, mau kukembalikan.';
-console.log('Kata kunci:', [...vektor(pertanyaan).keys()].join(', '));
-console.log('Hasil:', cari(pertanyaan));
+const question = 'The mill I bought is faulty, I want to give it back.';
+console.log('Keywords:', [...vector(question).keys()].join(', '));
+console.log('Results:', search(question));
 ```
 
 ```text
-Kata kunci: penggiling, kopiku, cacat, sananya, kukembalikan
-Hasil: []
+Keywords: mill, bought, faulty, want, give, back
+Results: []
 ```
 
-Maknanya sama persis, tapi nggak ada satu kata pun yang cocok, jadi hasilnya kosong. Model embedding sungguhan mengerti bahwa penggiling mirip grinder, walaupun tetap bisa meleset. Dua kegagalan lain juga sering terjadi: chunk yang memotong aturan di tengah sehingga syaratnya tercecer, dan dokumen basi karena index nggak diperbarui setelah kebijakan berubah. Untuk kasus terakhir, model akan menjawab dengan yakin dari aturan lama.
+Maknanya sama persis, tapi nggak ada satu kata pun yang cocok, jadi hasilnya kosong. Model embedding sungguhan mengerti bahwa mill mirip grinder, walaupun tetap bisa meleset. Dua kegagalan lain juga sering terjadi: chunk yang memotong aturan di tengah sehingga syaratnya tercecer, dan dokumen basi karena index nggak diperbarui setelah kebijakan berubah. Untuk kasus terakhir, model akan menjawab dengan yakin dari aturan lama.
 
 Untuk dokumen sedikit, RAG malah bisa jadi beban. Context window Opus 5.5 per Desember 2026 sebesar 1 juta token, jadi kebijakan Seduh bisa dikirim utuh di setiap request dengan prompt caching supaya bagian yang berulang lebih murah (lihat [Biaya dan Keamanan](../../kualitas/biaya-keamanan/)). RAG baru sepadan saat dokumennya terlalu banyak untuk dikirim semua.
 

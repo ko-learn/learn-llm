@@ -14,35 +14,35 @@ Chatbot yang tadinya lancar tiba-tiba lupa nomor pesanan yang kamu sebut di awal
 Context window menampung semua yang dikirim dalam satu request: system prompt, definisi tool, riwayat percakapan, dan dokumen yang kamu lampirkan, ditambah output yang sedang ditulis model. Model contoh menerima sampai 1 juta token, dengan output paling banyak 128 ribu token. Kedengarannya lega, sampai kamu menghitung isinya:
 
 ```js
-const jendela = 1_000_000;
-const isiRequest = [
+const contextWindow = 1_000_000;
+const requestContents = [
   ['system prompt', 1_800],
-  ['definisi tool', 4_200],
-  ['riwayat percakapan', 96_000],
-  ['20 dokumen kontrak', 610_000],
-  ['max_tokens (jatah output)', 64_000],
+  ['tool definitions', 4_200],
+  ['conversation history', 96_000],
+  ['20 contract documents', 610_000],
+  ['max_tokens (output allowance)', 64_000],
 ];
 
-// Format angka dengan titik ribuan, misalnya 610000 jadi 610.000.
-const ribuan = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+// Format numbers with thousands separators, for example 610000 becomes 610,000.
+const thousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 let total = 0;
-for (const [bagian, token] of isiRequest) {
+for (const [part, token] of requestContents) {
   total += token;
-  console.log(`${bagian.padEnd(26)} ${ribuan(token).padStart(9)}`);
+  console.log(`${part.padEnd(26)} ${thousands(token).padStart(9)}`);
 }
-console.log(`${'total'.padEnd(26)} ${ribuan(total).padStart(9)}`);
-console.log(`sisa ruang: ${ribuan(jendela - total)} token`);
+console.log(`${'total'.padEnd(26)} ${thousands(total).padStart(9)}`);
+console.log(`remaining space: ${thousands(contextWindow - total)} tokens`);
 ```
 
 ```text
-system prompt                  1.800
-definisi tool                  4.200
-riwayat percakapan            96.000
-20 dokumen kontrak           610.000
-max_tokens (jatah output)     64.000
-total                        776.000
-sisa ruang: 224.000 token
+system prompt                  1,800
+tool definitions               4,200
+conversation history          96,000
+20 contract documents        610,000
+max_tokens (output allowance)    64,000
+total                        776,000
+remaining space: 224,000 tokens
 ```
 
 Masih muat, tapi sepuluh kontrak tambahan sudah cukup untuk melewati batas. Request yang input-nya terlalu panjang langsung ditolak dengan error 400 yang pesannya menyebut `prompt is too long`. Kalau input muat tapi ruang sisanya habis saat model menulis, jawabannya terpotong dengan `stop_reason` bernilai `model_context_window_exceeded`.
@@ -53,8 +53,8 @@ Secara bawaan, Messages API nggak mengingat apa pun di antara dua panggilan. Apl
 
 ```js
 const systemPrompt = 500;
-// Perkiraan token per giliran: [pesan user, balasan model].
-const giliran = [
+// Estimated tokens per turn: [user message, model reply].
+const turns = [
   [40, 320],
   [55, 410],
   [30, 280],
@@ -62,24 +62,24 @@ const giliran = [
   [35, 300],
 ];
 
-let riwayat = 0;
+let history = 0;
 let totalInput = 0;
-giliran.forEach(([user, model], i) => {
-  const input = systemPrompt + riwayat + user;
+turns.forEach(([user, model], i) => {
+  const input = systemPrompt + history + user;
   totalInput += input;
-  console.log(`giliran ${i + 1}: input ${input} token`);
-  riwayat += user + model;
+  console.log(`turn ${i + 1}: input ${input} tokens`);
+  history += user + model;
 });
-console.log(`total input yang ditagih: ${totalInput} token`);
+console.log(`total billed input: ${totalInput} tokens`);
 ```
 
 ```text
-giliran 1: input 540 token
-giliran 2: input 915 token
-giliran 3: input 1355 token
-giliran 4: input 1695 token
-giliran 5: input 2180 token
-total input yang ditagih: 6685 token
+turn 1: input 540 tokens
+turn 2: input 915 tokens
+turn 3: input 1355 tokens
+turn 4: input 1695 tokens
+turn 5: input 2180 tokens
+total billed input: 6685 tokens
 ```
 
 Pesan terakhir cuma 35 token, tapi input di giliran kelima sudah 2180 token. Kalau ada dokumen besar di awal percakapan, dokumen itu ikut dibayar di setiap giliran.
@@ -89,48 +89,48 @@ Pesan terakhir cuma 35 token, tapi input di giliran kelima sudah 2180 token. Kal
 Cara paling sederhana supaya tetap muat: ambil pesan dari yang terbaru, mundur selama total token-nya masih di bawah anggaran. Program ini memperkirakan token dengan membagi jumlah karakter dengan 4. Itu cuma perkiraan kasar, karena hitungan yang sebenarnya datang dari tokenizer model, misalnya lewat `countTokens` di bab [Token](../token/).
 
 ```js
-// Perkiraan kasar: sekitar 4 karakter per token.
-const perkiraanToken = (teks) => Math.ceil(teks.length / 4);
+// Rough estimate: about 4 characters per token.
+const estimateTokens = (text) => Math.ceil(text.length / 4);
 
-const riwayat = [
-  { role: 'user', content: 'Halo, saya mau tanya soal pesanan nomor 88123.' },
-  { role: 'assistant', content: 'Pesanan 88123 berisi dua kantong kopi arabika dan sedang dikemas.' },
-  { role: 'user', content: 'Bisa ganti alamat pengiriman ke kantor saya?' },
-  { role: 'assistant', content: 'Bisa. Tolong kirim alamat lengkap kantornya, termasuk kode pos.' },
-  { role: 'user', content: 'Jalan Merdeka 10, Bandung 40111.' },
-  { role: 'assistant', content: 'Alamat sudah diganti. Paket diperkirakan tiba hari Kamis.' },
-  { role: 'user', content: 'Kalau Kamis saya nggak di kantor, paketnya bagaimana?' },
+const history = [
+  { role: 'user', content: 'Hi, I have a question about order number 88123.' },
+  { role: 'assistant', content: 'Order 88123 contains two bags of arabica coffee and is being packed.' },
+  { role: 'user', content: 'Can I change the delivery address to my office?' },
+  { role: 'assistant', content: 'Yes. Please send the full office address, including the postal code.' },
+  { role: 'user', content: '10 Merdeka Street, Bandung 40111.' },
+  { role: 'assistant', content: 'The address has been changed. The package is expected to arrive on Thursday.' },
+  { role: 'user', content: 'If I am not at the office on Thursday, what happens to the package?' },
 ];
 
-function pangkas(pesan, anggaran) {
-  const hasil = [];
-  let terpakai = 0;
-  // Mulai dari pesan terbaru, mundur selama masih muat.
-  for (let i = pesan.length - 1; i >= 0; i--) {
-    const token = perkiraanToken(pesan[i].content);
-    if (terpakai + token > anggaran) break;
-    hasil.unshift(pesan[i]);
-    terpakai += token;
+function trim(message, budget) {
+  const result = [];
+  let used = 0;
+  // Start from the newest message and walk backwards while it still fits.
+  for (let i = message.length - 1; i >= 0; i--) {
+    const token = estimateTokens(message[i].content);
+    if (used + token > budget) break;
+    result.unshift(message[i]);
+    used += token;
   }
-  // Pesan pertama yang dikirim ke Messages API harus dari user.
-  while (hasil.length > 0 && hasil[0].role !== 'user') {
-    terpakai -= perkiraanToken(hasil.shift().content);
+  // The first message sent to the Messages API must come from the user.
+  while (result.length > 0 && result[0].role !== 'user') {
+    used -= estimateTokens(result.shift().content);
   }
-  return { hasil, terpakai };
+  return { result, used };
 }
 
-const { hasil, terpakai } = pangkas(riwayat, 60);
-console.log(`${hasil.length} dari ${riwayat.length} pesan, sekitar ${terpakai} token`);
-for (const p of hasil) {
-  console.log(`${p.role.padEnd(9)} ~${String(perkiraanToken(p.content)).padEnd(3)} ${p.content}`);
+const { result, used } = trim(history, 60);
+console.log(`${result.length} of ${history.length} messages, about ${used} tokens`);
+for (const p of result) {
+  console.log(`${p.role.padEnd(9)} ~${String(estimateTokens(p.content)).padEnd(3)} ${p.content}`);
 }
 ```
 
 ```text
-3 dari 7 pesan, sekitar 37 token
-user      ~8   Jalan Merdeka 10, Bandung 40111.
-assistant ~15  Alamat sudah diganti. Paket diperkirakan tiba hari Kamis.
-user      ~14  Kalau Kamis saya nggak di kantor, paketnya bagaimana?
+3 of 7 messages, about 45 tokens
+user      ~9   10 Merdeka Street, Bandung 40111.
+assistant ~19  The address has been changed. The package is expected to arrive on Thursday.
+user      ~17  If I am not at the office on Thursday, what happens to the package?
 ```
 
 Pesan asisten yang meminta alamat lengkap sebenarnya masih muat, tapi ikut dibuang karena pesan pertama yang dikirim harus dari `user`. Masalah yang lebih serius: nomor pesanan 88123 hilang, jadi model nggak tahu lagi pesanan mana yang dibahas. Fakta penting seperti itu sebaiknya disimpan di tempat yang nggak ikut dipangkas, misalnya system prompt, atau pesan-pesan lama diganti dengan ringkasan singkat.

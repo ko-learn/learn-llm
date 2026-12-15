@@ -14,47 +14,47 @@ Asisten Seduh sekarang melayani 10.000 pertanyaan sebulan, dan tagihan API mulai
 Biaya satu request dihitung dari `usage`: token input dikali harga input, ditambah token output dikali harga output. Token thinking ikut dihitung sebagai output. Per Desember 2026, Opus 5.5 berharga $4 per juta token input dan $20 per juta token output, sementara Haiku 5.5 cuma $0.10 dan $0.50 untuk prompt sampai 100 ribu token. Di Opus 5.5, prefix yang ditulis ke cache dihargai $5 per juta token, dan membacanya kembali cuma $0.20.
 
 ```js
-// Harga per Desember 2026, dolar per juta token
-const HARGA = {
-  opus: { input: 4, output: 20, tulisCache: 5, bacaCache: 0.2 },
+// Prices as of December 2026, dollars per million tokens
+const PRICES = {
+  opus: { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
   haiku: { input: 0.1, output: 0.5 },
 };
 
-// Sebulan: 10.000 pertanyaan. Prefix tetap 6.000 token (instruksi + kebijakan),
-// pertanyaan 50 token, jawaban 300 token termasuk thinking.
+// One month: 10,000 questions. Fixed prefix of 6,000 tokens (instructions + policy),
+// question 50 tokens, answer 300 tokens including thinking.
 const N = 10_000;
 const PREFIX = 6_000;
-const PERTANYAAN = 50;
-const JAWABAN = 300;
+const QUESTION = 50;
+const ANSWER = 300;
 
-function biaya(h, cacheDingin = null) {
+function cost(h, coldCache = null) {
   let input;
-  if (cacheDingin === null) {
-    input = N * (PREFIX + PERTANYAAN) * h.input;
+  if (coldCache === null) {
+    input = N * (PREFIX + QUESTION) * h.input;
   } else {
-    input = cacheDingin * PREFIX * h.tulisCache // cache kosong: prefix ditulis
-      + (N - cacheDingin) * PREFIX * h.bacaCache // cache kena: prefix dibaca
-      + N * PERTANYAAN * h.input;
+    input = coldCache * PREFIX * h.cacheWrite // cache miss: prefix is written
+      + (N - coldCache) * PREFIX * h.cacheRead // cache hit: prefix is read
+      + N * QUESTION * h.input;
   }
-  return { input: input / 1e6, output: (N * JAWABAN * h.output) / 1e6 };
+  return { input: input / 1e6, output: (N * ANSWER * h.output) / 1e6 };
 }
 
-const skenario = [
-  ['Opus tanpa cache', biaya(HARGA.opus)],
-  ['Opus dengan cache', biaya(HARGA.opus, 200)],
-  ['Haiku tanpa cache', biaya(HARGA.haiku)],
+const scenarios = [
+  ['Opus without cache', cost(PRICES.opus)],
+  ['Opus with cache', cost(PRICES.opus, 200)],
+  ['Haiku without cache', cost(PRICES.haiku)],
 ];
 
-for (const [nama, b] of skenario) {
+for (const [name, b] of scenarios) {
   const total = b.input + b.output;
-  console.log(`${nama.padEnd(18)} input $${b.input.toFixed(2).padStart(6)}  output $${b.output.toFixed(2).padStart(5)}  total $${total.toFixed(2)}`);
+  console.log(`${name.padEnd(19)} input $${b.input.toFixed(2).padStart(6)}  output $${b.output.toFixed(2).padStart(5)}  total $${total.toFixed(2)}`);
 }
 ```
 
 ```text
-Opus tanpa cache   input $242.00  output $60.00  total $302.00
-Opus dengan cache  input $ 19.76  output $60.00  total $79.76
-Haiku tanpa cache  input $  6.05  output $ 1.50  total $7.55
+Opus without cache  input $242.00  output $60.00  total $302.00
+Opus with cache     input $ 19.76  output $60.00  total $79.76
+Haiku without cache input $  6.05  output $ 1.50  total $7.55
 ```
 
 Di skenario cache, cache sempat kosong 200 kali sebulan sehingga prefix harus ditulis ulang. Hasilnya, biaya input turun dari $242 menjadi $19.76, dan sekarang output yang dominan. Menurunkan `output_config.effort` mengurangi kedalaman thinking dan total token, dan instruksi untuk menjawab singkat memangkas sisanya. Haiku jauh lebih murah, tapi pakai untuk tugas sederhana seperti memberi label kategori pesan, dan buktikan dulu kualitasnya dengan [eval](../evals/). Pekerjaan yang nggak perlu jawaban seketika bisa lewat Batch API dengan potongan 50%.
@@ -68,16 +68,16 @@ import Anthropic from '@anthropic-ai/sdk';
 import { readFileSync } from 'node:fs';
 
 const client = new Anthropic();
-const kebijakan = readFileSync('kebijakan.md', 'utf8'); // jarang berubah
+const policy = readFileSync('policy.md', 'utf8'); // rarely changes
 
 const response = await client.messages.create({
   model: 'nama-model',
   max_tokens: 16000,
   system: [
-    { type: 'text', text: 'Kamu asisten toko kopi Seduh. Jawab hanya dari kebijakan berikut.' },
-    { type: 'text', text: kebijakan, cache_control: { type: 'ephemeral' } },
+    { type: 'text', text: 'You are the assistant of the Seduh coffee shop. Answer only from the following policy.' },
+    { type: 'text', text: policy, cache_control: { type: 'ephemeral' } },
   ],
-  messages: [{ role: 'user', content: 'Kirim ke Makassar gratis ongkir?' }],
+  messages: [{ role: 'user', content: 'Is shipping to Makassar free?' }],
 });
 
 const { cache_creation_input_tokens, cache_read_input_tokens } = response.usage;
@@ -93,11 +93,11 @@ Ulasan, halaman web, dan email masuk ke prompt sebagai data, tapi model nggak se
 Output model juga belum tepercaya. Jangan menjalankannya sebagai kode atau perintah shell tanpa diperiksa, dan escape dulu sebelum dirender sebagai HTML.
 
 ```js
-// Rangkuman ulasan dari model. Salah satu ulasan menyelipkan HTML.
-const rangkuman = 'Ulasan terbaru: Kopinya enak <img src=x onerror="alert(document.cookie)">';
+// Review summary from the model. One of the reviews sneaks in HTML.
+const summary = 'Latest review: The coffee is great <img src=x onerror="alert(document.cookie)">';
 
-function escapeHtml(teks) {
-  return teks
+function escapeHtml(text) {
+  return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
@@ -105,13 +105,13 @@ function escapeHtml(teks) {
     .replaceAll("'", '&#39;');
 }
 
-console.log(`Mentah: <p>${rangkuman}</p>`);
-console.log(`Aman  : <p>${escapeHtml(rangkuman)}</p>`);
+console.log(`Raw : <p>${summary}</p>`);
+console.log(`Safe: <p>${escapeHtml(summary)}</p>`);
 ```
 
 ```text
-Mentah: <p>Ulasan terbaru: Kopinya enak <img src=x onerror="alert(document.cookie)"></p>
-Aman  : <p>Ulasan terbaru: Kopinya enak &lt;img src=x onerror=&quot;alert(document.cookie)&quot;&gt;</p>
+Raw : <p>Latest review: The coffee is great <img src=x onerror="alert(document.cookie)"></p>
+Safe: <p>Latest review: The coffee is great &lt;img src=x onerror=&quot;alert(document.cookie)&quot;&gt;</p>
 ```
 
 Versi mentah akan menjalankan script di browser pelanggan, sementara versi aman cuma menampilkan teksnya. Terakhir, ingat bahwa semua isi prompt terkirim ke penyedia API. Baca kebijakan retensi datanya, dan jangan kirim data pribadi yang nggak dibutuhkan untuk menjawab, seperti nomor telepon pelanggan.

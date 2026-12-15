@@ -7,89 +7,89 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Pelanggan menulis, "Pesan 2 Gayo 250 g dan 1 filter V60, kirim ke Jl. Kaliurang 12, Yogyakarta." Asisten Seduh perlu mengecek stok, menghitung total, lalu membuat pesanan, dan model sendiri yang menentukan urutannya.
+Pelanggan menulis, "Order 2 Gayo 250 g and 1 V60 filter, ship to 12 Kaliurang St., Yogyakarta." Asisten Seduh perlu mengecek stok, menghitung total, lalu membuat pesanan, dan model sendiri yang menentukan urutannya.
 
 ## Loop-nya
 
-Agent pada dasarnya loop: panggil model, jalankan tool yang diminta, kirim hasilnya, lalu ulangi sampai `stop_reason` bukan lagi `tool_use`. Di bab [Tool Calling](../tool-calling/) kamu menulis satu putaran, dan di sini putaran itu diulang. Modul di bawah memisahkan loop dari model, jadi model palsunya bisa diganti `client.messages.create` tanpa mengubah loop. Ada dua pengaman: batas `maxLangkah`, dan `jalankanTool` yang mengubah exception menjadi `tool_result` dengan `is_error: true`.
+Agent pada dasarnya loop: panggil model, jalankan tool yang diminta, kirim hasilnya, lalu ulangi sampai `stop_reason` bukan lagi `tool_use`. Di bab [Tool Calling](../tool-calling/) kamu menulis satu putaran, dan di sini putaran itu diulang. Modul di bawah memisahkan loop dari model, jadi model palsunya bisa diganti `client.messages.create` tanpa mengubah loop. Ada dua pengaman: batas `maxSteps`, dan `runTool` yang mengubah exception menjadi `tool_result` dengan `is_error: true`.
 
-```js title="agen.mjs"
-// Data palsu untuk simulasi
-const PRODUK = {
-  'GAYO-250': { harga: 95000, stok: 12 },
-  'FILTER-V60': { harga: 45000, stok: 40 },
+```js title="agent.mjs"
+// Fake data for the simulation
+const PRODUCTS = {
+  'GAYO-250': { price: 95000, stock: 12 },
+  'FILTER-V60': { price: 45000, stock: 40 },
 };
-let nomorPesanan = 1042;
+let orderNumber = 1042;
 
 const HANDLER = {
-  cek_stok({ sku }) {
-    if (!PRODUK[sku]) throw new Error(`SKU ${sku} nggak terdaftar`);
-    return { sku, ...PRODUK[sku] };
+  check_stock({ sku }) {
+    if (!PRODUCTS[sku]) throw new Error(`SKU ${sku} is not registered`);
+    return { sku, ...PRODUCTS[sku] };
   },
-  hitung_total({ items }) {
-    const subtotal = items.reduce((s, i) => s + PRODUK[i.sku].harga * i.jumlah, 0);
-    const ongkir = subtotal >= 150000 ? 0 : 20000;
-    return { subtotal, ongkir, total: subtotal + ongkir };
+  calculate_total({ items }) {
+    const subtotal = items.reduce((s, i) => s + PRODUCTS[i.sku].price * i.quantity, 0);
+    const shipping = subtotal >= 150000 ? 0 : 20000;
+    return { subtotal, shipping, total: subtotal + shipping };
   },
-  buat_pesanan({ items, alamat }) {
-    if (!alamat.trim()) throw new Error('alamat pengiriman kosong, tanyakan ke pelanggan');
-    if (items.some((i) => !Number.isInteger(i.jumlah) || i.jumlah < 1)) {
-      throw new Error('jumlah harus bilangan bulat positif');
+  create_order({ items, address }) {
+    if (!address.trim()) throw new Error('shipping address is empty, ask the customer');
+    if (items.some((i) => !Number.isInteger(i.quantity) || i.quantity < 1)) {
+      throw new Error('quantity must be a positive integer');
     }
-    return { id: `SD-${nomorPesanan++}`, alamat };
+    return { id: `SD-${orderNumber++}`, address };
   },
 };
 
-function jalankanTool(blok) {
+function runTool(block) {
   try {
-    const fungsi = HANDLER[blok.name];
-    if (!fungsi) throw new Error(`tool ${blok.name} nggak ada`);
-    return { type: 'tool_result', tool_use_id: blok.id, content: JSON.stringify(fungsi(blok.input)) };
+    const fn = HANDLER[block.name];
+    if (!fn) throw new Error(`tool ${block.name} does not exist`);
+    return { type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(fn(block.input)) };
   } catch (err) {
-    return { type: 'tool_result', tool_use_id: blok.id, content: err.message, is_error: true };
+    return { type: 'tool_result', tool_use_id: block.id, content: err.message, is_error: true };
   }
 }
 
-const ringkas = (s) => (s.length > 60 ? `${s.slice(0, 57)}...` : s);
+const shorten = (s) => (s.length > 60 ? `${s.slice(0, 57)}...` : s);
 
-export async function jalankanAgent({ model, pertanyaan, maxLangkah }) {
-  const messages = [{ role: 'user', content: pertanyaan }];
+export async function runAgent({ model, question, maxSteps }) {
+  const messages = [{ role: 'user', content: question }];
 
-  for (let langkah = 1; langkah <= maxLangkah; langkah++) {
-    const response = await model(messages); // di kode asli: client.messages.create(...)
+  for (let step = 1; step <= maxSteps; step++) {
+    const response = await model(messages); // in real code: client.messages.create(...)
     messages.push({ role: 'assistant', content: response.content });
 
     if (response.stop_reason !== 'tool_use') {
-      console.log(`Langkah ${langkah}: selesai (${response.stop_reason}), riwayat ${messages.length} pesan`);
+      console.log(`Step ${step}: done (${response.stop_reason}), history ${messages.length} messages`);
       return response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
     }
 
-    const panggilan = response.content.filter((b) => b.type === 'tool_use');
-    const hasil = panggilan.map(jalankanTool);
-    console.log(`Langkah ${langkah}: ${panggilan.length} tool`);
-    panggilan.forEach((b, i) => {
-      const status = hasil[i].is_error ? 'ERROR ' : '';
-      console.log(`  ${b.name} ${ringkas(JSON.stringify(b.input))} -> ${status}${ringkas(hasil[i].content)}`);
+    const calls = response.content.filter((b) => b.type === 'tool_use');
+    const result = calls.map(runTool);
+    console.log(`Step ${step}: ${calls.length} tool`);
+    calls.forEach((b, i) => {
+      const status = result[i].is_error ? 'ERROR ' : '';
+      console.log(`  ${b.name} ${shorten(JSON.stringify(b.input))} -> ${status}${shorten(result[i].content)}`);
     });
 
-    // Semua hasil dari satu respons dikirim dalam satu pesan user
-    messages.push({ role: 'user', content: hasil });
+    // All results from one response go in a single user message
+    messages.push({ role: 'user', content: result });
   }
 
-  console.log(`Berhenti: batas ${maxLangkah} langkah tercapai`);
+  console.log(`Stopped: step limit of ${maxSteps} reached`);
   return null;
 }
 
-// Model palsu: memutar respons yang sudah diskenariokan, satu per panggilan
-let nomorId = 1;
-export const minta = (...daftar) => ({
+// Fake model: replays scripted responses, one per call
+let idCounter = 1;
+export const request = (...list) => ({
   stop_reason: 'tool_use',
-  content: daftar.map(([name, input]) => ({ type: 'tool_use', id: `toolu_0${nomorId++}`, name, input })),
+  content: list.map(([name, input]) => ({ type: 'tool_use', id: `toolu_0${idCounter++}`, name, input })),
 });
-export const jawab = (text) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }] });
-export function modelSkenario(respons) {
+export const reply = (text) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }] });
+export function scenarioModel(responses) {
   let i = 0;
-  return () => respons[Math.min(i++, respons.length - 1)];
+  return () => responses[Math.min(i++, responses.length - 1)];
 }
 ```
 
@@ -98,59 +98,59 @@ export function modelSkenario(respons) {
 Skenario pertama berjalan mulus dari cek stok sampai pesanan dibuat.
 
 ```js
-import { jalankanAgent, modelSkenario, minta, jawab } from './agen.mjs';
+import { runAgent, scenarioModel, request, reply } from './agent.mjs';
 
-const items = [{ sku: 'GAYO-250', jumlah: 2 }, { sku: 'FILTER-V60', jumlah: 1 }];
-const model = modelSkenario([
-  minta(['cek_stok', { sku: 'GAYO-250' }], ['cek_stok', { sku: 'FILTER-V60' }]),
-  minta(['hitung_total', { items }]),
-  minta(['buat_pesanan', { items, alamat: 'Jl. Kaliurang 12, Yogyakarta' }]),
-  jawab('Pesanan SD-1042 sudah dibuat. Totalnya Rp235.000, sudah gratis ongkir.'),
+const items = [{ sku: 'GAYO-250', quantity: 2 }, { sku: 'FILTER-V60', quantity: 1 }];
+const model = scenarioModel([
+  request(['check_stock', { sku: 'GAYO-250' }], ['check_stock', { sku: 'FILTER-V60' }]),
+  request(['calculate_total', { items }]),
+  request(['create_order', { items, address: '12 Kaliurang St., Yogyakarta' }]),
+  reply('Order SD-1042 has been created. The total is IDR 235,000, with free shipping.'),
 ]);
 
-const jawaban = await jalankanAgent({
+const answer = await runAgent({
   model,
-  pertanyaan: 'Pesan 2 Gayo 250 g dan 1 filter V60, kirim ke Jl. Kaliurang 12, Yogyakarta.',
-  maxLangkah: 6,
+  question: 'Order 2 Gayo 250 g and 1 V60 filter, ship to 12 Kaliurang St., Yogyakarta.',
+  maxSteps: 6,
 });
-console.log('Jawaban:', jawaban);
+console.log('Answer:', answer);
 ```
 
 ```text
-Langkah 1: 2 tool
-  cek_stok {"sku":"GAYO-250"} -> {"sku":"GAYO-250","harga":95000,"stok":12}
-  cek_stok {"sku":"FILTER-V60"} -> {"sku":"FILTER-V60","harga":45000,"stok":40}
-Langkah 2: 1 tool
-  hitung_total {"items":[{"sku":"GAYO-250","jumlah":2},{"sku":"FILTER-V6... -> {"subtotal":235000,"ongkir":0,"total":235000}
-Langkah 3: 1 tool
-  buat_pesanan {"items":[{"sku":"GAYO-250","jumlah":2},{"sku":"FILTER-V6... -> {"id":"SD-1042","alamat":"Jl. Kaliurang 12, Yogyakarta"}
-Langkah 4: selesai (end_turn), riwayat 8 pesan
-Jawaban: Pesanan SD-1042 sudah dibuat. Totalnya Rp235.000, sudah gratis ongkir.
+Step 1: 2 tool
+  check_stock {"sku":"GAYO-250"} -> {"sku":"GAYO-250","price":95000,"stock":12}
+  check_stock {"sku":"FILTER-V60"} -> {"sku":"FILTER-V60","price":45000,"stock":40}
+Step 2: 1 tool
+  calculate_total {"items":[{"sku":"GAYO-250","quantity":2},{"sku":"FILTER-... -> {"subtotal":235000,"shipping":0,"total":235000}
+Step 3: 1 tool
+  create_order {"items":[{"sku":"GAYO-250","quantity":2},{"sku":"FILTER-... -> {"id":"SD-1042","address":"12 Kaliurang St., Yogyakarta"}
+Step 4: done (end_turn), history 8 messages
+Answer: Order SD-1042 has been created. The total is IDR 235,000, with free shipping.
 ```
 
-Di langkah 1 model meminta dua `cek_stok` sekaligus, dan kedua hasilnya dikirim dalam satu pesan `user`. Kalau dipecah menjadi dua pesan, riwayat seperti itu mengajari model untuk berhenti memanggil tool secara paralel. Riwayat akhirnya 8 pesan: pertanyaan, tiga pasang permintaan dan hasil tool, lalu jawaban.
+Di langkah 1 model meminta dua `check_stock` sekaligus, dan kedua hasilnya dikirim dalam satu pesan `user`. Kalau dipecah menjadi dua pesan, riwayat seperti itu mengajari model untuk berhenti memanggil tool secara paralel. Riwayat akhirnya 8 pesan: pertanyaan, tiga pasang permintaan dan hasil tool, lalu jawaban.
 
 ## Saat tool gagal
 
 Pelanggan lain lupa menyebut alamat, dan model tetap mencoba membuat pesanan.
 
 ```js
-import { jalankanAgent, modelSkenario, minta, jawab } from './agen.mjs';
+import { runAgent, scenarioModel, request, reply } from './agent.mjs';
 
-const model = modelSkenario([
-  minta(['buat_pesanan', { items: [{ sku: 'GAYO-250', jumlah: 1 }], alamat: '' }]),
-  jawab('Siap, Kak. Pesanannya mau dikirim ke alamat mana?'),
+const model = scenarioModel([
+  request(['create_order', { items: [{ sku: 'GAYO-250', quantity: 1 }], address: '' }]),
+  reply('Sure! Where should the order be shipped?'),
 ]);
 
-const jawaban = await jalankanAgent({ model, pertanyaan: 'Pesan 1 Gayo 250 g ya.', maxLangkah: 6 });
-console.log('Jawaban:', jawaban);
+const answer = await runAgent({ model, question: 'Order 1 Gayo 250 g please.', maxSteps: 6 });
+console.log('Answer:', answer);
 ```
 
 ```text
-Langkah 1: 1 tool
-  buat_pesanan {"items":[{"sku":"GAYO-250","jumlah":1}],"alamat":""} -> ERROR alamat pengiriman kosong, tanyakan ke pelanggan
-Langkah 2: selesai (end_turn), riwayat 4 pesan
-Jawaban: Siap, Kak. Pesanannya mau dikirim ke alamat mana?
+Step 1: 1 tool
+  create_order {"items":[{"sku":"GAYO-250","quantity":1}],"address":""} -> ERROR shipping address is empty, ask the customer
+Step 2: done (end_turn), history 4 messages
+Answer: Sure! Where should the order be shipped?
 ```
 
 Loop-nya nggak ikut crash. Pesan error dari handler sampai ke model sebagai `tool_result` dengan `is_error: true`, dan model memakainya untuk bertanya ke pelanggan. Karena itu, tulis pesan error yang menyebut apa yang salah dan apa langkah berikutnya.
@@ -160,24 +160,24 @@ Loop-nya nggak ikut crash. Pesan error dari handler sampai ke model sebagai `too
 Model yang salah arah bisa memanggil tool terus-menerus, dan setiap putaran menambah tagihan.
 
 ```js
-import { jalankanAgent, modelSkenario, minta } from './agen.mjs';
+import { runAgent, scenarioModel, request } from './agent.mjs';
 
-// Model yang terus mengecek stok tanpa pernah menjawab
-const model = modelSkenario([minta(['cek_stok', { sku: 'GAYO-250' }])]);
+// A model that keeps checking stock and never answers
+const model = scenarioModel([request(['check_stock', { sku: 'GAYO-250' }])]);
 
-const jawaban = await jalankanAgent({ model, pertanyaan: 'Gayo masih ada?', maxLangkah: 3 });
-console.log('Jawaban:', jawaban);
+const answer = await runAgent({ model, question: 'Is Gayo still available?', maxSteps: 3 });
+console.log('Answer:', answer);
 ```
 
 ```text
-Langkah 1: 1 tool
-  cek_stok {"sku":"GAYO-250"} -> {"sku":"GAYO-250","harga":95000,"stok":12}
-Langkah 2: 1 tool
-  cek_stok {"sku":"GAYO-250"} -> {"sku":"GAYO-250","harga":95000,"stok":12}
-Langkah 3: 1 tool
-  cek_stok {"sku":"GAYO-250"} -> {"sku":"GAYO-250","harga":95000,"stok":12}
-Berhenti: batas 3 langkah tercapai
-Jawaban: null
+Step 1: 1 tool
+  check_stock {"sku":"GAYO-250"} -> {"sku":"GAYO-250","price":95000,"stock":12}
+Step 2: 1 tool
+  check_stock {"sku":"GAYO-250"} -> {"sku":"GAYO-250","price":95000,"stock":12}
+Step 3: 1 tool
+  check_stock {"sku":"GAYO-250"} -> {"sku":"GAYO-250","price":95000,"stock":12}
+Stopped: step limit of 3 reached
+Answer: null
 ```
 
 Saat batas tercapai, beri pengguna pesan yang jelas dan simpan riwayatnya untuk diperiksa.

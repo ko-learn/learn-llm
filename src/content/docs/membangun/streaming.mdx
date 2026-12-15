@@ -18,8 +18,8 @@ Dengan streaming, API mengirim jawaban sepotong demi sepotong selagi model menul
 Stream dikirim dalam format Server-Sent Events (SSE). Setiap event berisi baris `event:` untuk jenisnya dan baris `data:` berisi JSON, dipisahkan baris kosong. Program di bawah membaca contoh stream untuk pertanyaan soal suhu air seduh. Supaya pendek, contoh ini nggak memuat blok thinking. Kalau model berpikir dulu, blok itu datang lebih awal di `index` 0 dan teks jawaban menyusul di blok berikutnya.
 
 ```js
-// Contoh stream mentah (disingkat)
-const mentah = `event: message_start
+// Example raw stream (abbreviated)
+const raw = `event: message_start
 data: {"type":"message_start","message":{"id":"msg_01Seduh","type":"message","role":"assistant","model":"nama-model","content":[],"usage":{"input_tokens":31}}}
 
 event: content_block_start
@@ -29,16 +29,16 @@ event: ping
 data: {"type":"ping"}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Sekitar 90"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"About 90"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" sampai 94 derajat"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" to 94 degrees"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" Celsius. Kalau air baru mendidih,"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" Celsius. If the water has just boiled,"}}
 
 event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" diamkan 30 detik dulu."}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" let it rest for 30 seconds first."}}
 
 event: content_block_stop
 data: {"type":"content_block_stop","index":0}
@@ -49,48 +49,48 @@ data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"outpu
 event: message_stop
 data: {"type":"message_stop"}`;
 
-let teks = '';
+let text = '';
 let stopReason;
 let inputTokens;
 let outputTokens;
 
-for (const potongan of mentah.split('\n\n')) {
-  const [barisEvent, barisData] = potongan.split('\n');
-  const jenis = barisEvent.replace('event: ', '');
-  const data = JSON.parse(barisData.replace('data: ', ''));
+for (const chunk of raw.split('\n\n')) {
+  const [eventLine, dataLine] = chunk.split('\n');
+  const kind = eventLine.replace('event: ', '');
+  const data = JSON.parse(dataLine.replace('data: ', ''));
 
-  if (jenis === 'message_start') inputTokens = data.message.usage.input_tokens;
-  if (jenis === 'message_delta') {
+  if (kind === 'message_start') inputTokens = data.message.usage.input_tokens;
+  if (kind === 'message_delta') {
     stopReason = data.delta.stop_reason;
     outputTokens = data.usage.output_tokens;
   }
 
-  if (jenis === 'content_block_delta' && data.delta.type === 'text_delta') {
-    teks += data.delta.text;
-    console.log(`${jenis}  ${JSON.stringify(data.delta.text)}`);
+  if (kind === 'content_block_delta' && data.delta.type === 'text_delta') {
+    text += data.delta.text;
+    console.log(`${kind}  ${JSON.stringify(data.delta.text)}`);
   } else {
-    console.log(jenis);
+    console.log(kind);
   }
 }
 
-console.log('\nTeks:', teks);
-console.log(`stop_reason: ${stopReason}, input: ${inputTokens} token, output: ${outputTokens} token`);
+console.log('\nText:', text);
+console.log(`stop_reason: ${stopReason}, input: ${inputTokens} tokens, output: ${outputTokens} tokens`);
 ```
 
 ```text
 message_start
 content_block_start
 ping
-content_block_delta  "Sekitar 90"
-content_block_delta  " sampai 94 derajat"
-content_block_delta  " Celsius. Kalau air baru mendidih,"
-content_block_delta  " diamkan 30 detik dulu."
+content_block_delta  "About 90"
+content_block_delta  " to 94 degrees"
+content_block_delta  " Celsius. If the water has just boiled,"
+content_block_delta  " let it rest for 30 seconds first."
 content_block_stop
 message_delta
 message_stop
 
-Teks: Sekitar 90 sampai 94 derajat Celsius. Kalau air baru mendidih, diamkan 30 detik dulu.
-stop_reason: end_turn, input: 31 token, output: 24 token
+Text: About 90 to 94 degrees Celsius. If the water has just boiled, let it rest for 30 seconds first.
+stop_reason: end_turn, input: 31 tokens, output: 24 tokens
 ```
 
 Token input sudah diketahui sejak `message_start`, tapi `stop_reason` dan token output baru datang di `message_delta`, menjelang akhir. Event yang nggak kamu butuhkan, seperti `ping`, cukup dilewati.
@@ -107,18 +107,18 @@ const client = new Anthropic();
 const stream = client.messages.stream({
   model: 'nama-model',
   max_tokens: 64000,
-  messages: [{ role: 'user', content: 'Tulis panduan lengkap menyeduh V60 untuk pemula.' }],
+  messages: [{ role: 'user', content: 'Write a complete guide to brewing V60 for beginners.' }],
 });
 
-// Setiap potongan teks langsung ditulis ke terminal
-stream.on('text', (potongan) => process.stdout.write(potongan));
+// Each piece of text is written straight to the terminal
+stream.on('text', (chunk) => process.stdout.write(chunk));
 
 try {
-  const pesan = await stream.finalMessage();
-  console.log(`\n\nstop_reason: ${pesan.stop_reason}, output: ${pesan.usage.output_tokens} token`);
+  const message = await stream.finalMessage();
+  console.log(`\n\nstop_reason: ${message.stop_reason}, output: ${message.usage.output_tokens} tokens`);
 } catch (err) {
   if (err instanceof Anthropic.APIError) {
-    console.error(`\nStream terputus: ${err.message}`);
+    console.error(`\nStream interrupted: ${err.message}`);
   } else {
     throw err;
   }
@@ -129,52 +129,52 @@ Event `text` memberi potongan teks satu per satu. `finalMessage()` menunggu stre
 
 ## Menampilkan di UI
 
-Kalau Opus 5.5 berpikir dulu, isi thinking-nya kosong secara bawaan, jadi dari sisi pelanggan stream terlihat seperti jeda panjang sebelum teks pertama. Tampilkan indikator "sedang berpikir" sampai potongan pertama tiba. Setelah teks mengalir, jangan memperbarui DOM untuk setiap potongan. Kumpulkan dulu di buffer, lalu render paling sering tiap 100 ms. Waktu tiba di simulasi ini karangan, tapi polanya sama.
+Kalau Opus 5.5 berpikir dulu, isi thinking-nya kosong secara bawaan, jadi dari sisi pelanggan stream terlihat seperti jeda panjang sebelum teks pertama. Tampilkan indikator "Thinking..." sampai potongan pertama tiba. Setelah teks mengalir, jangan memperbarui DOM untuk setiap potongan. Kumpulkan dulu di buffer, lalu render paling sering tiap 100 ms. Waktu tiba di simulasi ini karangan, tapi polanya sama.
 
 ```js
-// Potongan teks dari stream dan waktu tibanya (ms sejak request dikirim)
-const potongan = [
-  [3200, 'Resep V60'],
-  [3240, ' untuk 15 gram'],
-  [3270, ' kopi:'],
-  [3330, '\n1. Bilas'],
-  [3360, ' kertas filter'],
-  [3420, ' dengan air panas.'],
-  [3460, '\n2. Tuang'],
-  [3490, ' 250 ml air'],
-  [3530, ' bertahap.'],
+// Text chunks from the stream and their arrival time (ms since the request was sent)
+const chunks = [
+  [3200, 'V60 recipe'],
+  [3240, ' for 15 grams'],
+  [3270, ' of coffee:'],
+  [3330, '\n1. Rinse'],
+  [3360, ' the filter paper'],
+  [3420, ' with hot water.'],
+  [3460, '\n2. Pour'],
+  [3490, ' 250 ml of water'],
+  [3530, ' in stages.'],
 ];
-const SELESAI = 3550; // message_stop tiba
+const DONE = 3550; // message_stop arrives
 
-const JEDA = 100; // render paling sering tiap 100 ms
+const INTERVAL = 100; // render at most every 100 ms
 let buffer = '';
-let renderTerakhir = -Infinity;
-let jumlahRender = 0;
+let lastRender = -Infinity;
+let renderCount = 0;
 
-function render(waktu) {
-  console.log(`${String(waktu).padStart(4)} ms  render ${JSON.stringify(buffer)}`);
+function render(time) {
+  console.log(`${String(time).padStart(4)} ms  render ${JSON.stringify(buffer)}`);
   buffer = '';
-  renderTerakhir = waktu;
-  jumlahRender++;
+  lastRender = time;
+  renderCount++;
 }
 
-console.log('   0 ms  tampilkan "Sedang berpikir..."');
-for (const [waktu, teks] of potongan) {
-  buffer += teks;
-  if (waktu - renderTerakhir >= JEDA) render(waktu);
+console.log('   0 ms  show "Thinking..."');
+for (const [time, text] of chunks) {
+  buffer += text;
+  if (time - lastRender >= INTERVAL) render(time);
 }
-if (buffer) render(SELESAI);
+if (buffer) render(DONE);
 
-console.log(`${potongan.length} potongan, ${jumlahRender} kali render`);
+console.log(`${chunks.length} chunks, ${renderCount} renders`);
 ```
 
 ```text
-   0 ms  tampilkan "Sedang berpikir..."
-3200 ms  render "Resep V60"
-3330 ms  render " untuk 15 gram kopi:\n1. Bilas"
-3460 ms  render " kertas filter dengan air panas.\n2. Tuang"
-3550 ms  render " 250 ml air bertahap."
-9 potongan, 4 kali render
+   0 ms  show "Thinking..."
+3200 ms  render "V60 recipe"
+3330 ms  render " for 15 grams of coffee:\n1. Rinse"
+3460 ms  render " the filter paper with hot water.\n2. Pour"
+3550 ms  render " 250 ml of water in stages."
+9 chunks, 4 renders
 ```
 
 Sembilan potongan cukup dirender empat kali, dan sisa buffer dikirim saat `message_stop`. Untuk tombol Berhenti, panggil `stream.abort()`.
