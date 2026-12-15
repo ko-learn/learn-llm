@@ -36,10 +36,15 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Apa itu LLM, hal yang bisa dan nggak bisa kamu harapkan darinya, dan cara menyiapkan Node.js buat contoh di situs ini.</p>
 <p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 2 bab</summary>
+
 <ol class="chap__list">
 <li><a href="getting-started/introduction/" title="Apa yang sebenarnya dikerjakan model bahasa, dari mana kemampuannya datang, dan batasan yang perlu kamu tahu sebelum memakainya.">Pengenalan LLM</a><small>3 mnt</small></li>
 <li><a href="getting-started/setup/" title="Menyiapkan Node.js dan folder latihan, lalu login ke API model atau memasang API key tanpa menaruhnya di kode dan Git.">Persiapan</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -51,12 +56,17 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Token, cara model memilih token berikutnya, context window, dan embedding.</p>
 <p class="chap__meta">4 bab · sekitar 15 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 4 bab</summary>
+
 <ol class="chap__list">
 <li><a href="how-it-works/token/" title="Kenapa teks dipotong jadi token sebelum masuk ke model, cara kerja byte-pair encoding, dan cara menghitung token untuk model.">Token</a><small>3 mnt</small></li>
 <li><a href="how-it-works/token-prediction/" title="Cara model mengubah skor jadi peluang, memilih token dengan greedy atau sampling, dan apa yang bisa kamu atur di API model.">Memilih Token Berikutnya</a><small>4 mnt</small></li>
 <li><a href="how-it-works/context-window/" title="Apa saja yang memakan ruang di context window, kenapa riwayat percakapan dikirim ulang, dan cara memangkasnya supaya tetap muat.">Context Window</a><small>3 mnt</small></li>
 <li><a href="how-it-works/embedding/" title="Cara teks diubah jadi deretan angka supaya makna yang mirip berdekatan, cara mengukur kemiripannya, dan kenapa vektor dari model berbeda nggak boleh dicampur.">Embedding</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -68,11 +78,16 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Menulis prompt yang jelas, meminta output terstruktur, dan mengurangi halusinasi.</p>
 <p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 3 bab</summary>
+
 <ol class="chap__list">
 <li><a href="prompting/prompt-basics/" title="Menulis prompt yang menyebut tujuan, pembaca, konteks, dan bentuk output, memisahkan instruksi dari data, dan memakai system prompt.">Dasar Menulis Prompt</a><small>3 mnt</small></li>
 <li><a href="prompting/structured-output/" title="Meminta jawaban model dalam bentuk JSON, memvalidasinya, dan memakai fitur structured outputs di API model supaya bentuknya selalu sesuai skema.">Output Terstruktur</a><small>3 mnt</small></li>
 <li><a href="prompting/hallucination/" title="Kenapa model bisa menjawab dengan lancar tapi salah, dan cara menekan risikonya dengan sumber, kutipan, pengecekan kode, tool, dan manusia.">Halusinasi</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -84,11 +99,16 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Memanggil API, menampilkan jawaban secara streaming, dan RAG buat menjawab dari dokumen sendiri.</p>
 <p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 3 bab</summary>
+
 <ol class="chap__list">
 <li><a href="building/api-basics/" title="Bentuk request dan respons Messages API, cara mengambil teks dan menghitung biaya dari usage, serta menangani stop_reason dan error.">Memanggil API</a><small>4 mnt</small></li>
 <li><a href="building/streaming/" title="Menampilkan jawaban model sepotong demi sepotong lewat streaming, dari urutan event SSE sampai helper SDK dan cara merender teksnya di UI.">Streaming</a><small>3 mnt</small></li>
 <li><a href="building/rag/" title="Membuat model menjawab dari dokumenmu sendiri dengan RAG, mulai dari memecah dokumen, mengambil chunk yang relevan, sampai menyusun prompt yang menyebut sumber.">RAG</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -100,12 +120,17 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Tool calling, loop agent, MCP, dan cara bekerja bareng coding agent.</p>
 <p class="chap__meta">4 bab · sekitar 10 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 4 bab</summary>
+
 <ol class="chap__list">
 <li><a href="agent/tool-calling/" title="Cara model meminta kodemu menjalankan fungsi lewat blok tool_use, dan cara mengirim hasilnya kembali sebagai tool_result.">Tool Calling</a><small>3 mnt</small></li>
 <li><a href="agent/agent-loop/" title="Agent sebagai loop yang memanggil model dan menjalankan tool sampai tugas selesai, lengkap dengan batas langkah, error yang bisa dipulihkan, dan tool paralel.">Agent Loop</a><small>3 mnt</small></li>
 <li><a href="agent/mcp/" title="Model Context Protocol sebagai cara standar menghubungkan tool dan data ke aplikasi AI, dari pesan JSON-RPC-nya sampai pemasangan di coding agent.">MCP</a><small>3 mnt</small></li>
 <li><a href="agent/coding-agent/" title="Memberi tugas ke coding agent dengan instruksi proyek dan kriteria selesai yang jelas, lalu memeriksa hasilnya sendiri dengan git dan test.">Bekerja Bareng Coding Agent</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -117,10 +142,15 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Mengukur kualitas jawaban dengan eval, menghitung biaya, dan menjaga aplikasi tetap aman.</p>
 <p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
 
+<details class="chap__more">
+<summary>Lihat 2 bab</summary>
+
 <ol class="chap__list">
 <li><a href="quality/evals/" title="Mengukur kualitas jawaban model dengan kumpulan kasus uji dan grader, lalu membandingkan dua versi prompt sebelum perubahan dikirim ke produksi.">Eval</a><small>3 mnt</small></li>
 <li><a href="quality/cost-security/" title="Menghitung dan menekan biaya API dengan prompt caching dan pilihan model, serta dasar keamanan aplikasi LLM dari prompt injection sampai output yang belum tepercaya.">Biaya dan Keamanan</a><small>3 mnt</small></li>
 </ol>
+
+</details>
 
 </section>
 
@@ -139,12 +169,7 @@ Tiap bab pendek dan berisi contoh yang bisa kamu jalankan sendiri, lengkap denga
 
 </div>
 
-<div class="hero-term"><div class="hero-term__bar"><i></i><i></i><i></i><span>example.mjs</span></div><pre>import &#123; search, vector &#125; from './documents.mjs';
-&nbsp;
-const question = 'The mill I bought is faulty, I want to give it back.';
-console.log('Keywords:', [...vector(question).keys()].join(', '));
-console.log('Results:', search(question));</pre><pre>Keywords: mill, bought, faulty, want, give, back
-Results: []</pre><a class="hero-term__link" href="building/rag/">Dari bab RAG</a></div>
+<div class="hero-term"><div class="hero-term__bar"><i></i><i></i><i></i><span>example.mjs</span></div><pre>{"import { search, vector } from './documents.mjs';\n\nconst question = 'The mill I bought is faulty, I want to give it back.';\nconsole.log('Keywords:', [...vector(question).keys()].join(', '));\nconsole.log('Results:', search(question));"}</pre><pre>{"Keywords: mill, bought, faulty, want, give, back\nResults: []"}</pre><a class="hero-term__link" href="building/rag/">Dari bab RAG</a></div>
 
 </div>
 
