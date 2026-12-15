@@ -36,15 +36,17 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Apa itu LLM, hal yang bisa dan nggak bisa kamu harapkan darinya, dan cara menyiapkan Node.js buat contoh di situs ini.</p>
 <p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
 
-<details class="chap__more">
-<summary>Lihat 2 bab</summary>
+<button type="button" class="chap__open" data-chap-open>Lihat 2 bab</button>
+
+<dialog class="chap__dialog" aria-label="Daftar bab Mulai">
+<form method="dialog" class="chap__dialog-head"><strong>Mulai</strong><button type="submit" aria-label="Tutup">&times;</button></form>
 
 <ol class="chap__list">
 <li><a href="getting-started/introduction/" title="Apa yang sebenarnya dikerjakan model bahasa, dari mana kemampuannya datang, dan batasan yang perlu kamu tahu sebelum memakainya.">Pengenalan LLM</a><small>3 mnt</small></li>
 <li><a href="getting-started/setup/" title="Menyiapkan Node.js dan folder latihan, lalu login ke API model atau memasang API key tanpa menaruhnya di kode dan Git.">Persiapan</a><small>3 mnt</small></li>
 </ol>
 
-</details>
+</dialog>
 
 </section>
 
@@ -56,8 +58,10 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Token, cara model memilih token berikutnya, context window, dan embedding.</p>
 <p class="chap__meta">4 bab · sekitar 15 menit<em data-progress></em></p>
 
-<details class="chap__more">
-<summary>Lihat 4 bab</summary>
+<button type="button" class="chap__open" data-chap-open>Lihat 4 bab</button>
+
+<dialog class="chap__dialog" aria-label="Daftar bab Cara Kerja">
+<form method="dialog" class="chap__dialog-head"><strong>Cara Kerja</strong><button type="submit" aria-label="Tutup">&times;</button></form>
 
 <ol class="chap__list">
 <li><a href="how-it-works/token/" title="Kenapa teks dipotong jadi token sebelum masuk ke model, cara kerja byte-pair encoding, dan cara menghitung token untuk model.">Token</a><small>3 mnt</small></li>
@@ -66,7 +70,7 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <li><a href="how-it-works/embedding/" title="Cara teks diubah jadi deretan angka supaya makna yang mirip berdekatan, cara mengukur kemiripannya, dan kenapa vektor dari model berbeda nggak boleh dicampur.">Embedding</a><small>3 mnt</small></li>
 </ol>
 
-</details>
+</dialog>
 
 </section>
 
@@ -78,8 +82,10 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Menulis prompt yang jelas, meminta output terstruktur, dan mengurangi halusinasi.</p>
 <p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
 
-<details class="chap__more">
-<summary>Lihat 3 bab</summary>
+<button type="button" class="chap__open" data-chap-open>Lihat 3 bab</button>
+
+<dialog class="chap__dialog" aria-label="Daftar bab Prompting">
+<form method="dialog" class="chap__dialog-head"><strong>Prompting</strong><button type="submit" aria-label="Tutup">&times;</button></form>
 
 <ol class="chap__list">
 <li><a href="prompting/prompt-basics/" title="Menulis prompt yang menyebut tujuan, pembaca, konteks, dan bentuk output, memisahkan instruksi dari data, dan memakai system prompt.">Dasar Menulis Prompt</a><small>3 mnt</small></li>
@@ -87,7 +93,7 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <li><a href="prompting/hallucination/" title="Kenapa model bisa menjawab dengan lancar tapi salah, dan cara menekan risikonya dengan sumber, kutipan, pengecekan kode, tool, dan manusia.">Halusinasi</a><small>3 mnt</small></li>
 </ol>
 
-</details>
+</dialog>
 
 </section>
 
@@ -99,8 +105,10 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Memanggil API, menampilkan jawaban secara streaming, dan RAG buat menjawab dari dokumen sendiri.</p>
 <p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
 
-<details class="chap__more">
-<summary>Lihat 3 bab</summary>
+<button type="button" class="chap__open" data-chap-open>Lihat 3 bab</button>
+
+<dialog class="chap__dialog" aria-label="Daftar bab Membangun Aplikasi">
+<form method="dialog" class="chap__dialog-head"><strong>Membangun Aplikasi</strong><button type="submit" aria-label="Tutup">&times;</button></form>
 
 <ol class="chap__list">
 <li><a href="building/api-basics/" title="Bentuk request dan respons Messages API, cara mengambil teks dan menghitung biaya dari usage, serta menangani stop_reason dan error.">Memanggil API</a><small>4 mnt</small></li>
@@ -108,7 +116,7 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <li><a href="building/rag/" title="Membuat model menjawab dari dokumenmu sendiri dengan RAG, mulai dari memecah dokumen, mengambil chunk yang relevan, sampai menyusun prompt yang menyebut sumber.">RAG</a><small>3 mnt</small></li>
 </ol>
 
-</details>
+</dialog>
 
 </section>
 
@@ -120,8 +128,10 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Tool calling, loop agent, MCP, dan cara bekerja bareng coding agent.</p>
 <p class="chap__meta">4 bab · sekitar 10 menit<em data-progress></em></p>
 
-<details class="chap__more">
-<summary>Lihat 4 bab</summary>
+<button type="button" class="chap__open" data-chap-open>Lihat 4 bab</button>
+
+<dialog class="chap__dialog" aria-label="Daftar bab Agent">
+<form method="dialog" class="chap__dialog-head"><strong>Agent</strong><button type="submit" aria-label="Tutup">&times;</button></form>
 
 <ol class="chap__list">
 <li><a href="agent/tool-calling/" title="Cara model meminta kodemu menjalankan fungsi lewat blok tool_use, dan cara mengirim hasilnya kembali sebagai tool_result.">Tool Calling</a><small>3 mnt</small></li>
@@ -130,7 +140,7 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <li><a href="agent/coding-agent/" title="Memberi tugas ke coding agent dengan instruksi proyek dan kriteria selesai yang jelas, lalu memeriksa hasilnya sendiri dengan git dan test.">Bekerja Bareng Coding Agent</a><small>3 mnt</small></li>
 </ol>
 
-</details>
+</dialog>
 
 </section>
 
@@ -142,15 +152,17 @@ import { LinkCard, Steps } from '@astrojs/starlight/components';
 <p class="chap__desc">Mengukur kualitas jawaban dengan eval, menghitung biaya, dan menjaga aplikasi tetap aman.</p>
 <p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
 
-<details class="chap__more">
-<summary>Lihat 2 bab</summary>
+<button type="button" class="chap__open" data-chap-open>Lihat 2 bab</button>
+
+<dialog class="chap__dialog" aria-label="Daftar bab Kualitas dan Biaya">
+<form method="dialog" class="chap__dialog-head"><strong>Kualitas dan Biaya</strong><button type="submit" aria-label="Tutup">&times;</button></form>
 
 <ol class="chap__list">
 <li><a href="quality/evals/" title="Mengukur kualitas jawaban model dengan kumpulan kasus uji dan grader, lalu membandingkan dua versi prompt sebelum perubahan dikirim ke produksi.">Eval</a><small>3 mnt</small></li>
 <li><a href="quality/cost-security/" title="Menghitung dan menekan biaya API dengan prompt caching dan pilihan model, serta dasar keamanan aplikasi LLM dari prompt injection sampai output yang belum tepercaya.">Biaya dan Keamanan</a><small>3 mnt</small></li>
 </ol>
 
-</details>
+</dialog>
 
 </section>
 
