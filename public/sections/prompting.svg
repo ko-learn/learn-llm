@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 96" width="240" height="96">
+<style>@media (prefers-reduced-motion: reduce) { .anim { display: none; } }</style>
+<rect x="0.5" y="0.5" width="239" height="95" rx="12" fill="#0d1117" stroke="#30363d"/>
+<g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="10">
+
+<rect x="30" y="14" width="116" height="28" rx="8" fill="#161b22" stroke="#30363d"/><rect x="42" y="24" width="60" height="8" rx="4" fill="#484f58"/>
+<rect x="94" y="52" width="116" height="28" rx="8" fill="#161b22" stroke="hsl(268 80% 62%)" stroke-opacity=".8"/>
+<circle cx="116" cy="66" r="3.5" fill="#484f58"/><circle class="anim" cx="116" cy="66" r="3.5" fill="hsl(268 80% 62%)"><animate attributeName="opacity" values="0;1;0;0" keyTimes="0;0.2;0.4;1" dur="1.6s" begin="0s" repeatCount="indefinite"/></circle><circle cx="130" cy="66" r="3.5" fill="#484f58"/><circle class="anim" cx="130" cy="66" r="3.5" fill="hsl(268 80% 62%)"><animate attributeName="opacity" values="0;1;0;0" keyTimes="0;0.2;0.4;1" dur="1.6s" begin="0.25s" repeatCount="indefinite"/></circle><circle cx="144" cy="66" r="3.5" fill="#484f58"/><circle class="anim" cx="144" cy="66" r="3.5" fill="hsl(268 80% 62%)"><animate attributeName="opacity" values="0;1;0;0" keyTimes="0;0.2;0.4;1" dur="1.6s" begin="0.5s" repeatCount="indefinite"/></circle>
+</g></svg>
