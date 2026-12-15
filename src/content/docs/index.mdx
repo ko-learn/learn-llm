@@ -16,7 +16,7 @@ hero:
       variant: minimal
 ---
 
-import { Icon, LinkCard, Steps } from '@astrojs/starlight/components';
+import { LinkCard, Steps } from '@astrojs/starlight/components';
 
 <div class="home-stats">
 	<div><strong>18</strong><span>bab pendek</span></div>
@@ -26,43 +26,104 @@ import { Icon, LinkCard, Steps } from '@astrojs/starlight/components';
 
 ## Isi materi
 
-<div class="topic-grid">
-<a class="topic" href="getting-started/introduction/" data-section="getting-started" data-total="2">
-<span class="topic__icon" style="--i: 0"><Icon name="rocket" size="1.5rem" /></span>
-<strong class="topic__title">Mulai</strong>
-<span class="topic__desc">Apa itu LLM, hal yang bisa dan nggak bisa kamu harapkan darinya, dan cara menyiapkan Node.js buat contoh di situs ini.</span>
-<span class="topic__meta">2 bab · sekitar 5 menit<em data-progress></em></span>
-</a>
-<a class="topic" href="how-it-works/token/" data-section="how-it-works" data-total="4">
-<span class="topic__icon" style="--i: 1"><Icon name="puzzle" size="1.5rem" /></span>
-<strong class="topic__title">Cara Kerja</strong>
-<span class="topic__desc">Token, cara model memilih token berikutnya, context window, dan embedding.</span>
-<span class="topic__meta">4 bab · sekitar 15 menit<em data-progress></em></span>
-</a>
-<a class="topic" href="prompting/prompt-basics/" data-section="prompting" data-total="3">
-<span class="topic__icon" style="--i: 2"><Icon name="comment" size="1.5rem" /></span>
-<strong class="topic__title">Prompting</strong>
-<span class="topic__desc">Menulis prompt yang jelas, meminta output terstruktur, dan mengurangi halusinasi.</span>
-<span class="topic__meta">3 bab · sekitar 10 menit<em data-progress></em></span>
-</a>
-<a class="topic" href="building/api-basics/" data-section="building" data-total="3">
-<span class="topic__icon" style="--i: 3"><Icon name="laptop" size="1.5rem" /></span>
-<strong class="topic__title">Membangun Aplikasi</strong>
-<span class="topic__desc">Memanggil API, menampilkan jawaban secara streaming, dan RAG buat menjawab dari dokumen sendiri.</span>
-<span class="topic__meta">3 bab · sekitar 10 menit<em data-progress></em></span>
-</a>
-<a class="topic" href="agent/tool-calling/" data-section="agent" data-total="4">
-<span class="topic__icon" style="--i: 4"><Icon name="random" size="1.5rem" /></span>
-<strong class="topic__title">Agent</strong>
-<span class="topic__desc">Tool calling, loop agent, MCP, dan cara bekerja bareng coding agent.</span>
-<span class="topic__meta">4 bab · sekitar 10 menit<em data-progress></em></span>
-</a>
-<a class="topic" href="quality/evals/" data-section="quality" data-total="2">
-<span class="topic__icon" style="--i: 5"><Icon name="approve-check" size="1.5rem" /></span>
-<strong class="topic__title">Kualitas dan Biaya</strong>
-<span class="topic__desc">Mengukur kualitas jawaban dengan eval, menghitung biaya, dan menjaga aplikasi tetap aman.</span>
-<span class="topic__meta">2 bab · sekitar 5 menit<em data-progress></em></span>
-</a>
+<div class="home-chapters">
+
+<section class="chap" data-section="getting-started" data-total="2">
+<img class="chap__art" src="sections/getting-started.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Mulai
+
+<p class="chap__desc">Apa itu LLM, hal yang bisa dan nggak bisa kamu harapkan darinya, dan cara menyiapkan Node.js buat contoh di situs ini.</p>
+<p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="getting-started/introduction/" title="Apa yang sebenarnya dikerjakan model bahasa, dari mana kemampuannya datang, dan batasan yang perlu kamu tahu sebelum memakainya.">Pengenalan LLM</a><small>3 mnt</small></li>
+<li><a href="getting-started/setup/" title="Menyiapkan Node.js dan folder latihan, lalu login ke API model atau memasang API key tanpa menaruhnya di kode dan Git.">Persiapan</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
+<section class="chap" data-section="how-it-works" data-total="4">
+<img class="chap__art" src="sections/how-it-works.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Cara Kerja
+
+<p class="chap__desc">Token, cara model memilih token berikutnya, context window, dan embedding.</p>
+<p class="chap__meta">4 bab · sekitar 15 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="how-it-works/token/" title="Kenapa teks dipotong jadi token sebelum masuk ke model, cara kerja byte-pair encoding, dan cara menghitung token untuk model.">Token</a><small>3 mnt</small></li>
+<li><a href="how-it-works/token-prediction/" title="Cara model mengubah skor jadi peluang, memilih token dengan greedy atau sampling, dan apa yang bisa kamu atur di API model.">Memilih Token Berikutnya</a><small>4 mnt</small></li>
+<li><a href="how-it-works/context-window/" title="Apa saja yang memakan ruang di context window, kenapa riwayat percakapan dikirim ulang, dan cara memangkasnya supaya tetap muat.">Context Window</a><small>3 mnt</small></li>
+<li><a href="how-it-works/embedding/" title="Cara teks diubah jadi deretan angka supaya makna yang mirip berdekatan, cara mengukur kemiripannya, dan kenapa vektor dari model berbeda nggak boleh dicampur.">Embedding</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
+<section class="chap" data-section="prompting" data-total="3">
+<img class="chap__art" src="sections/prompting.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Prompting
+
+<p class="chap__desc">Menulis prompt yang jelas, meminta output terstruktur, dan mengurangi halusinasi.</p>
+<p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="prompting/prompt-basics/" title="Menulis prompt yang menyebut tujuan, pembaca, konteks, dan bentuk output, memisahkan instruksi dari data, dan memakai system prompt.">Dasar Menulis Prompt</a><small>3 mnt</small></li>
+<li><a href="prompting/structured-output/" title="Meminta jawaban model dalam bentuk JSON, memvalidasinya, dan memakai fitur structured outputs di API model supaya bentuknya selalu sesuai skema.">Output Terstruktur</a><small>3 mnt</small></li>
+<li><a href="prompting/hallucination/" title="Kenapa model bisa menjawab dengan lancar tapi salah, dan cara menekan risikonya dengan sumber, kutipan, pengecekan kode, tool, dan manusia.">Halusinasi</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
+<section class="chap" data-section="building" data-total="3">
+<img class="chap__art" src="sections/building.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Membangun Aplikasi
+
+<p class="chap__desc">Memanggil API, menampilkan jawaban secara streaming, dan RAG buat menjawab dari dokumen sendiri.</p>
+<p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="building/api-basics/" title="Bentuk request dan respons Messages API, cara mengambil teks dan menghitung biaya dari usage, serta menangani stop_reason dan error.">Memanggil API</a><small>4 mnt</small></li>
+<li><a href="building/streaming/" title="Menampilkan jawaban model sepotong demi sepotong lewat streaming, dari urutan event SSE sampai helper SDK dan cara merender teksnya di UI.">Streaming</a><small>3 mnt</small></li>
+<li><a href="building/rag/" title="Membuat model menjawab dari dokumenmu sendiri dengan RAG, mulai dari memecah dokumen, mengambil chunk yang relevan, sampai menyusun prompt yang menyebut sumber.">RAG</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
+<section class="chap" data-section="agent" data-total="4">
+<img class="chap__art" src="sections/agent.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Agent
+
+<p class="chap__desc">Tool calling, loop agent, MCP, dan cara bekerja bareng coding agent.</p>
+<p class="chap__meta">4 bab · sekitar 10 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="agent/tool-calling/" title="Cara model meminta kodemu menjalankan fungsi lewat blok tool_use, dan cara mengirim hasilnya kembali sebagai tool_result.">Tool Calling</a><small>3 mnt</small></li>
+<li><a href="agent/agent-loop/" title="Agent sebagai loop yang memanggil model dan menjalankan tool sampai tugas selesai, lengkap dengan batas langkah, error yang bisa dipulihkan, dan tool paralel.">Agent Loop</a><small>3 mnt</small></li>
+<li><a href="agent/mcp/" title="Model Context Protocol sebagai cara standar menghubungkan tool dan data ke aplikasi AI, dari pesan JSON-RPC-nya sampai pemasangan di coding agent.">MCP</a><small>3 mnt</small></li>
+<li><a href="agent/coding-agent/" title="Memberi tugas ke coding agent dengan instruksi proyek dan kriteria selesai yang jelas, lalu memeriksa hasilnya sendiri dengan git dan test.">Bekerja Bareng Coding Agent</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
+<section class="chap" data-section="quality" data-total="2">
+<img class="chap__art" src="sections/quality.svg" alt="" width="240" height="96" loading="lazy" />
+
+### Kualitas dan Biaya
+
+<p class="chap__desc">Mengukur kualitas jawaban dengan eval, menghitung biaya, dan menjaga aplikasi tetap aman.</p>
+<p class="chap__meta">2 bab · sekitar 5 menit<em data-progress></em></p>
+
+<ol class="chap__list">
+<li><a href="quality/evals/" title="Mengukur kualitas jawaban model dengan kumpulan kasus uji dan grader, lalu membandingkan dua versi prompt sebelum perubahan dikirim ke produksi.">Eval</a><small>3 mnt</small></li>
+<li><a href="quality/cost-security/" title="Menghitung dan menekan biaya API dengan prompt caching dan pilihan model, serta dasar keamanan aplikasi LLM dari prompt injection sampai output yang belum tepercaya.">Biaya dan Keamanan</a><small>3 mnt</small></li>
+</ol>
+
+</section>
+
 </div>
 
 <div class="home-sample">
@@ -126,90 +187,6 @@ Kalau bingung mau mulai dari mana, ikuti urutan ini. Setiap langkah cuma beberap
 5. Naik ke [Tool Calling](agent/tool-calling/), [Agent Loop](agent/agent-loop/), dan [Evals](quality/evals/).
 
 </Steps>
-
-</div>
-
-## Semua bab
-
-<div class="home-chapters">
-
-<section class="chap">
-<img class="chap__art" src="sections/getting-started.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Mulai
-
-<ol class="chap__list">
-<li><a href="getting-started/introduction/" title="Apa yang sebenarnya dikerjakan model bahasa, dari mana kemampuannya datang, dan batasan yang perlu kamu tahu sebelum memakainya.">Pengenalan LLM</a><small>3 mnt</small></li>
-<li><a href="getting-started/setup/" title="Menyiapkan Node.js dan folder latihan, lalu login ke API model atau memasang API key tanpa menaruhnya di kode dan Git.">Persiapan</a><small>3 mnt</small></li>
-</ol>
-
-</section>
-
-<section class="chap">
-<img class="chap__art" src="sections/how-it-works.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Cara Kerja
-
-<ol class="chap__list">
-<li><a href="how-it-works/token/" title="Kenapa teks dipotong jadi token sebelum masuk ke model, cara kerja byte-pair encoding, dan cara menghitung token untuk model.">Token</a><small>3 mnt</small></li>
-<li><a href="how-it-works/token-prediction/" title="Cara model mengubah skor jadi peluang, memilih token dengan greedy atau sampling, dan apa yang bisa kamu atur di API model.">Memilih Token Berikutnya</a><small>4 mnt</small></li>
-<li><a href="how-it-works/context-window/" title="Apa saja yang memakan ruang di context window, kenapa riwayat percakapan dikirim ulang, dan cara memangkasnya supaya tetap muat.">Context Window</a><small>3 mnt</small></li>
-<li><a href="how-it-works/embedding/" title="Cara teks diubah jadi deretan angka supaya makna yang mirip berdekatan, cara mengukur kemiripannya, dan kenapa vektor dari model berbeda nggak boleh dicampur.">Embedding</a><small>3 mnt</small></li>
-</ol>
-
-</section>
-
-<section class="chap">
-<img class="chap__art" src="sections/prompting.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Prompting
-
-<ol class="chap__list">
-<li><a href="prompting/prompt-basics/" title="Menulis prompt yang menyebut tujuan, pembaca, konteks, dan bentuk output, memisahkan instruksi dari data, dan memakai system prompt.">Dasar Menulis Prompt</a><small>3 mnt</small></li>
-<li><a href="prompting/structured-output/" title="Meminta jawaban model dalam bentuk JSON, memvalidasinya, dan memakai fitur structured outputs di API model supaya bentuknya selalu sesuai skema.">Output Terstruktur</a><small>3 mnt</small></li>
-<li><a href="prompting/hallucination/" title="Kenapa model bisa menjawab dengan lancar tapi salah, dan cara menekan risikonya dengan sumber, kutipan, pengecekan kode, tool, dan manusia.">Halusinasi</a><small>3 mnt</small></li>
-</ol>
-
-</section>
-
-<section class="chap">
-<img class="chap__art" src="sections/building.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Membangun Aplikasi
-
-<ol class="chap__list">
-<li><a href="building/api-basics/" title="Bentuk request dan respons Messages API, cara mengambil teks dan menghitung biaya dari usage, serta menangani stop_reason dan error.">Memanggil API</a><small>4 mnt</small></li>
-<li><a href="building/streaming/" title="Menampilkan jawaban model sepotong demi sepotong lewat streaming, dari urutan event SSE sampai helper SDK dan cara merender teksnya di UI.">Streaming</a><small>3 mnt</small></li>
-<li><a href="building/rag/" title="Membuat model menjawab dari dokumenmu sendiri dengan RAG, mulai dari memecah dokumen, mengambil chunk yang relevan, sampai menyusun prompt yang menyebut sumber.">RAG</a><small>3 mnt</small></li>
-</ol>
-
-</section>
-
-<section class="chap">
-<img class="chap__art" src="sections/agent.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Agent
-
-<ol class="chap__list">
-<li><a href="agent/tool-calling/" title="Cara model meminta kodemu menjalankan fungsi lewat blok tool_use, dan cara mengirim hasilnya kembali sebagai tool_result.">Tool Calling</a><small>3 mnt</small></li>
-<li><a href="agent/agent-loop/" title="Agent sebagai loop yang memanggil model dan menjalankan tool sampai tugas selesai, lengkap dengan batas langkah, error yang bisa dipulihkan, dan tool paralel.">Agent Loop</a><small>3 mnt</small></li>
-<li><a href="agent/mcp/" title="Model Context Protocol sebagai cara standar menghubungkan tool dan data ke aplikasi AI, dari pesan JSON-RPC-nya sampai pemasangan di coding agent.">MCP</a><small>3 mnt</small></li>
-<li><a href="agent/coding-agent/" title="Memberi tugas ke coding agent dengan instruksi proyek dan kriteria selesai yang jelas, lalu memeriksa hasilnya sendiri dengan git dan test.">Bekerja Bareng Coding Agent</a><small>3 mnt</small></li>
-</ol>
-
-</section>
-
-<section class="chap">
-<img class="chap__art" src="sections/quality.svg" alt="" width="240" height="96" loading="lazy" />
-
-### Kualitas dan Biaya
-
-<ol class="chap__list">
-<li><a href="quality/evals/" title="Mengukur kualitas jawaban model dengan kumpulan kasus uji dan grader, lalu membandingkan dua versi prompt sebelum perubahan dikirim ke produksi.">Eval</a><small>3 mnt</small></li>
-<li><a href="quality/cost-security/" title="Menghitung dan menekan biaya API dengan prompt caching dan pilihan model, serta dasar keamanan aplikasi LLM dari prompt injection sampai output yang belum tepercaya.">Biaya dan Keamanan</a><small>3 mnt</small></li>
-</ol>
-
-</section>
 
 </div>
 
