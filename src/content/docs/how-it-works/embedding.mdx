@@ -13,6 +13,12 @@ Pelanggan mengetik `my package has not arrived`, sementara judul FAQ-mu berbunyi
 
 Model embedding mengubah sepotong teks jadi vektor, yaitu deretan angka dengan panjang tetap. Model ini dilatih supaya teks yang maknanya mirip menghasilkan vektor yang berdekatan, walaupun kata-katanya beda. Vektor sungguhan punya ratusan sampai ribuan dimensi, dan arti setiap angkanya nggak bisa dibaca manusia.
 
+Hubungan antar kata ikut terbawa di ruang vektor: arah dari France ke Paris mirip arah dari Germany ke Berlin.
+
+![Kata di ruang vektor](../../../assets/diagrams/word-embedding.svg)
+
+Gambar: [Fschwarzentruber](https://commons.wikimedia.org/wiki/File:Word_embedding_illustration.svg), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
 Contoh di bab ini memakai vektor buatan tangan dengan empat dimensi yang artinya jelas: seberapa jauh sebuah teks membahas pengiriman, pembayaran, akun, dan produk. Nilainya ditulis manual, cuma untuk membantu membayangkan.
 
 ## Cosine similarity
