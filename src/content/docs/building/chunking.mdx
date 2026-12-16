@@ -43,6 +43,8 @@ Kalimat pertama terpotong di tengah, dan tumpang tindih sepuluh karakter menyisa
 
 Cara yang lebih baik menghormati struktur dokumen: pecah di batas paragraf atau judul, lalu gabungkan sampai mendekati ukuran target.
 
+![Alur memotong dokumen](../../../assets/diagrams/chunk-flow.svg)
+
 ```js
 function chunkByParagraph(text, maxChars) {
   const paragraphs = text.split('\n\n');

@@ -17,3 +17,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 ## Diagrams from Wikimedia Commons
 - Word_embedding_illustration.svg by Fschwarzentruber, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), https://commons.wikimedia.org/wiki/File:Word_embedding_illustration.svg. Used unmodified in the chapter how-it-works/embedding.
 - LLM-as-a-Judge_workflow.svg by AMA2210, CC0 (https://creativecommons.org/publicdomain/zero/1.0/), https://commons.wikimedia.org/wiki/File:LLM-as-a-Judge_workflow.svg. Used unmodified in the chapter quality/evals.
+
+## Flow diagrams
+
+The flow diagrams in `src/assets/diagrams/` are laid out and rendered by [Graphviz](https://graphviz.org/) (EPL-1.0) through [@viz-js/viz](https://github.com/mdaines/viz-js) (MIT). Only the accent colours and the node labels are our own.
