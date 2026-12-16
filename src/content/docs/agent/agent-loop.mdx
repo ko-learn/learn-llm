@@ -1,17 +1,17 @@
 ---
-title: Agent Loop
-description: Agent sebagai loop yang memanggil model dan menjalankan tool sampai tugas selesai, lengkap dengan batas langkah, error yang bisa dipulihkan, dan tool paralel.
+title: "Agent Loop"
+description: "An agent as a loop that calls the model and runs tools until the task is done, with a step limit, recoverable errors, and parallel tools."
 sidebar:
   order: 2
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Pelanggan menulis, "Order 2 Gayo 250 g and 1 V60 filter, ship to 12 Kaliurang St., Yogyakarta." Asisten Seduh perlu mengecek stok, menghitung total, lalu membuat pesanan, dan model sendiri yang menentukan urutannya.
+A customer writes, "Order 2 Gayo 250 g and 1 V60 filter, ship to 12 Kaliurang St., Yogyakarta." The Seduh assistant has to check stock, work out the total, and then create the order, and the model decides the order of those steps itself.
 
-## Loop-nya
+## The loop
 
-Agent pada dasarnya loop: panggil model, jalankan tool yang diminta, kirim hasilnya, lalu ulangi sampai `stop_reason` bukan lagi `tool_use`. Di bab [Tool Calling](../tool-calling/) kamu menulis satu putaran, dan di sini putaran itu diulang. Modul di bawah memisahkan loop dari model, jadi model palsunya bisa diganti `client.messages.create` tanpa mengubah loop. Ada dua pengaman: batas `maxSteps`, dan `runTool` yang mengubah exception menjadi `tool_result` dengan `is_error: true`.
+An agent is basically a loop: call the model, run the tools it asks for, send back the results, and repeat until `stop_reason` is no longer `tool_use`. In the chapter [Tool Calling](../tool-calling/) you wrote one round, and here that round is repeated. The module below keeps the loop apart from the model, so the fake model can be swapped for `client.messages.create` without changing the loop. There are two safeguards: a `maxSteps` limit, and `runTool`, which turns an exception into a `tool_result` with `is_error: true`.
 
 ```js title="agent.mjs"
 // Fake data for the simulation
@@ -93,9 +93,9 @@ export function scenarioModel(responses) {
 }
 ```
 
-## Tugas beberapa langkah
+## A task with several steps
 
-Skenario pertama berjalan mulus dari cek stok sampai pesanan dibuat.
+The first scenario runs smoothly from the stock check to the created order.
 
 ```js
 import { runAgent, scenarioModel, request, reply } from './agent.mjs';
@@ -128,11 +128,11 @@ Step 4: done (end_turn), history 8 messages
 Answer: Order SD-1042 has been created. The total is IDR 235,000, with free shipping.
 ```
 
-Di langkah 1 model meminta dua `check_stock` sekaligus, dan kedua hasilnya dikirim dalam satu pesan `user`. Kalau dipecah menjadi dua pesan, riwayat seperti itu mengajari model untuk berhenti memanggil tool secara paralel. Riwayat akhirnya 8 pesan: pertanyaan, tiga pasang permintaan dan hasil tool, lalu jawaban.
+In step 1 the model asks for two `check_stock` calls at once, and both results go back in a single `user` message. If you split them into two messages, a history like that teaches the model to stop calling tools in parallel. The final history is 8 messages: the question, three pairs of tool request and result, then the answer.
 
-## Saat tool gagal
+## When a tool fails
 
-Pelanggan lain lupa menyebut alamat, dan model tetap mencoba membuat pesanan.
+Another customer forgets to give an address, and the model tries to create the order anyway.
 
 ```js
 import { runAgent, scenarioModel, request, reply } from './agent.mjs';
@@ -153,11 +153,11 @@ Step 2: done (end_turn), history 4 messages
 Answer: Sure! Where should the order be shipped?
 ```
 
-Loop-nya nggak ikut crash. Pesan error dari handler sampai ke model sebagai `tool_result` dengan `is_error: true`, dan model memakainya untuk bertanya ke pelanggan. Karena itu, tulis pesan error yang menyebut apa yang salah dan apa langkah berikutnya.
+The loop doesn't crash. The error message from the handler reaches the model as a `tool_result` with `is_error: true`, and the model uses it to ask the customer. So write error messages that say what went wrong and what to do next.
 
-## Batas langkah
+## The step limit
 
-Model yang salah arah bisa memanggil tool terus-menerus, dan setiap putaran menambah tagihan.
+A model that goes the wrong way can call tools over and over, and every round adds to the bill.
 
 ```js
 import { runAgent, scenarioModel, request } from './agent.mjs';
@@ -180,19 +180,19 @@ Stopped: step limit of 3 reached
 Answer: null
 ```
 
-Saat batas tercapai, beri pengguna pesan yang jelas dan simpan riwayatnya untuk diperiksa.
+When the limit is reached, give the user a clear message and save the history for inspection.
 
-Alur pesanan Seduh sebenarnya selalu sama: cek stok, hitung, buat pesanan. Untuk urutan yang pasti, workflow biasa yang memanggil fungsi-fungsi itu satu per satu lebih murah dan lebih mudah dites. Agent baru sepadan kalau langkahnya sulit ditentukan di depan, hasilnya layak dibayar lebih mahal, dan kesalahannya bisa ditangkap. Kalau nggak mau menulis loop sendiri, SDK punya tool runner (beta) lewat `client.beta.messages.toolRunner()`. Ada juga Managed Agents (beta), tempat Anthropic menjalankan loop sekaligus sandbox untuk tool-nya, dengan biaya runtime di luar token.
+The Seduh order flow is really always the same: check stock, calculate, create the order. For a fixed sequence, a plain workflow that calls those functions one by one is cheaper and easier to test. An agent pays off when the steps are hard to decide in advance, the result is worth the higher cost, and mistakes can be caught. If you don't want to write the loop yourself, the SDK has a tool runner (beta) through `client.beta.messages.toolRunner()`. There are also Managed Agents (beta), where Anthropic runs the loop and a sandbox for its tools, with a runtime cost on top of tokens.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-- Cari setiap `while (true)` atau loop agent di kodenya. Harus ada batas langkah yang menghentikannya.
-- Cek handler tool yang membuat atau mengubah data. Exception-nya harus berakhir sebagai `tool_result` dengan `is_error: true`, dan loop-nya nggak boleh crash.
-- Cek semua `tool_result` dari satu respons model dikirim dalam satu pesan `user`.
+<Aside type="tip" title="If an AI agent does the work">
+- Look for every `while (true)` or agent loop in the code. There must be a step limit that stops it.
+- Check the tool handlers that create or change data. An exception must end up as a `tool_result` with `is_error: true`, and the loop must not crash.
+- Check that all `tool_result` blocks from one model response are sent in a single `user` message.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Agent berupa loop: panggil model, jalankan tool yang diminta, kirim hasilnya, ulangi sampai `stop_reason` bukan `tool_use`.
-- Panggilan tool paralel dijawab dengan semua `tool_result` dalam satu pesan `user`.
-- Error dari tool dikirim sebagai `tool_result` dengan `is_error: true`, jadi model bisa memperbaiki langkah atau bertanya ke pengguna.
-- Selalu pasang batas langkah. Untuk urutan kerja yang pasti, workflow biasa lebih murah dan lebih mudah dites daripada agent.
+- An agent is a loop: call the model, run the tools it asks for, send back the results, and repeat until `stop_reason` is not `tool_use`.
+- Parallel tool calls are answered with all the `tool_result` blocks in one `user` message.
+- A tool error is sent as a `tool_result` with `is_error: true`, so the model can fix its step or ask the user.
+- Always set a step limit. For a fixed order of work, a plain workflow is cheaper and easier to test than an agent.

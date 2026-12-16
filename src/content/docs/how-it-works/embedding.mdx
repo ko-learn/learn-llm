@@ -1,29 +1,29 @@
 ---
-title: Embedding
-description: Cara teks diubah jadi deretan angka supaya makna yang mirip berdekatan, cara mengukur kemiripannya, dan kenapa vektor dari model berbeda nggak boleh dicampur.
+title: "Embeddings"
+description: "How text becomes a row of numbers so similar meanings sit close together, how to measure similarity, and why vectors from different models must not be mixed."
 sidebar:
   order: 4
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Pelanggan mengetik `my package has not arrived`, sementara judul FAQ-mu berbunyi `Delivery status is late`. Pencarian kata kunci nggak menemukan satu kata pun yang sama, tapi pencarian berbasis embedding bisa mencocokkan keduanya.
+A customer types `my package has not arrived`, while the title of your FAQ reads `Delivery status is late`. Keyword search finds not one word in common, but search based on embeddings can match the two.
 
-## Teks jadi vektor
+## Text becomes a vector
 
-Model embedding mengubah sepotong teks jadi vektor, yaitu deretan angka dengan panjang tetap. Model ini dilatih supaya teks yang maknanya mirip menghasilkan vektor yang berdekatan, walaupun kata-katanya beda. Vektor sungguhan punya ratusan sampai ribuan dimensi, dan arti setiap angkanya nggak bisa dibaca manusia.
+An embedding model turns a piece of text into a vector, a row of numbers with a fixed length. The model is trained so that texts with similar meaning produce vectors that sit close together, even when the words differ. A real vector has hundreds to thousands of dimensions, and what each number means can't be read by a person.
 
-Hubungan antar kata ikut terbawa di ruang vektor: arah dari France ke Paris mirip arah dari Germany ke Berlin.
+Relationships between words are carried into the vector space too: the direction from France to Paris is similar to the direction from Germany to Berlin.
 
-![Kata di ruang vektor](../../../assets/diagrams/word-embedding.svg)
+![Words in vector space](../../../assets/diagrams/word-embedding.svg)
 
-Gambar: [Fschwarzentruber](https://commons.wikimedia.org/wiki/File:Word_embedding_illustration.svg), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Image: [Fschwarzentruber](https://commons.wikimedia.org/wiki/File:Word_embedding_illustration.svg), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-Contoh di bab ini memakai vektor buatan tangan dengan empat dimensi yang artinya jelas: seberapa jauh sebuah teks membahas pengiriman, pembayaran, akun, dan produk. Nilainya ditulis manual, cuma untuk membantu membayangkan.
+The examples in this chapter use hand-made vectors with four dimensions whose meaning is clear: how much a text talks about delivery, payment, accounts, and products. The values are written by hand, only to help you picture it.
 
 ## Cosine similarity
 
-Kedekatan dua vektor biasanya diukur dengan cosine similarity, yaitu kosinus sudut di antara keduanya. Nilainya 1 kalau arahnya sama persis dan makin kecil kalau maknanya makin jauh. Yang dihitung cuma arah, jadi panjang vektor nggak berpengaruh.
+The closeness of two vectors is usually measured with cosine similarity, the cosine of the angle between them. Its value is 1 when the direction is exactly the same, and gets smaller as the meanings move apart. Only direction is counted, so the length of the vector has no effect.
 
 ```js title="search.mjs"
 // Cosine similarity: 1 means the same direction, the smaller the less similar.
@@ -74,17 +74,17 @@ for (const { title, score } of search(question, faq)) {
 0.119  Available payment methods
 ```
 
-Dua FAQ soal pengiriman ada di atas dengan skor hampir 1, walaupun nggak ada kata yang sama dengan pertanyaannya. Di aplikasi sungguhan, vektor pertanyaan dan vektor FAQ sama-sama dibuat oleh model embedding. Vektor FAQ cukup dihitung sekali lalu disimpan, biasanya di vector database, sementara vektor pertanyaan dihitung setiap kali ada pertanyaan baru.
+The two delivery FAQs are at the top with scores close to 1, even though they share no words with the question. In a real application, the question vector and the FAQ vectors are both made by an embedding model. The FAQ vectors only need to be computed once and then stored, usually in a vector database, while the question vector is computed every time a new question comes in.
 
-## Dipakai buat apa
+## What it is used for
 
-Pencarian semantik seperti contoh tadi baru satu kegunaan. [RAG](../../building/rag/) (retrieval-augmented generation) juga bergantung pada embedding: potongan dokumen yang paling mirip dengan pertanyaan diambil, lalu ditempel ke prompt supaya model menjawab dari sumber itu tanpa harus membaca seluruh dokumen. Kamu juga bisa mengelompokkan ribuan ulasan pelanggan berdasarkan topik (clustering), atau menemukan tiket support yang isinya sama walaupun kalimatnya beda (deduplikasi).
+Semantic search like the example is only one use. [RAG](../../building/rag/) (retrieval-augmented generation) depends on embeddings too: the pieces of documents most similar to the question are fetched, then pasted into the prompt so the model answers from that source without reading the whole document. You can also group thousands of customer reviews by topic (clustering), or find support tickets that say the same thing in different sentences (deduplication).
 
-## Model embedding itu terpisah
+## The embedding model is separate
 
-Embedding dibuat oleh model khusus, terpisah dari model chat. Messages API menghasilkan teks, jadi vektor datang dari model embedding tersendiri, yang biasanya disediakan layanan lain atau dijalankan sendiri.
+Embeddings are made by a dedicated model, separate from the chat model. The Messages API produces text, so vectors come from a separate embedding model, usually offered by another service or run by yourself.
 
-Setiap model embedding punya ruang vektornya sendiri. Dimensi ketiga di satu model nggak ada hubungannya dengan dimensi ketiga di model lain, walaupun panjang vektornya sama. Program ini mensimulasikan kesalahan yang sering terjadi: vektor FAQ masih dari model lama, sementara pertanyaan sudah memakai model baru.
+Every embedding model has its own vector space. The third dimension of one model has nothing to do with the third dimension of another, even if the vectors have the same length. This program simulates a common mistake: the FAQ vectors are still from the old model, while the question already uses the new model.
 
 ```js
 import { search } from './search.mjs';
@@ -113,15 +113,15 @@ for (const { title, score } of search(questionNewModel, faqOldModel)) {
 0.027  Forgot account password
 ```
 
-Nggak ada error sama sekali. Skornya tetap terlihat meyakinkan, tapi pelanggan yang paketnya belum sampai malah disodori panduan ukuran kaos. Karena itu, simpan nama model di samping setiap vektor, dan kalau kamu ganti model embedding, hitung ulang semua vektor lama.
+There is no error at all. The scores still look convincing, but a customer whose package hasn't arrived is handed a T-shirt size guide. That is why you store the model name beside every vector, and if you change the embedding model, recompute all the old vectors.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Saat agent membangun pencarian semantik, buka kode yang membuat embedding untuk dokumen dan untuk pertanyaan, lalu pastikan keduanya membaca nama model dari konstanta yang sama. Cek juga bahwa tabel penyimpanan vektor punya kolom nama model. Terakhir, coba satu pertanyaan yang jawabannya sudah kamu tahu, misalnya `my package has not arrived`, dan pastikan FAQ yang benar ada di urutan teratas.
+<Aside type="tip" title="If an AI agent does the work">
+When an agent builds semantic search, open the code that makes embeddings for the documents and for the questions, and make sure both read the model name from the same constant. Also check that the table that stores vectors has a column for the model name. Finally, try one question whose answer you already know, for example `my package has not arrived`, and make sure the right FAQ is at the top.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Embedding mengubah teks jadi vektor, dan teks yang maknanya mirip menghasilkan vektor yang berdekatan.
-- Cosine similarity mengukur kedekatan dua vektor dari arahnya, dengan nilai 1 untuk arah yang sama persis.
-- Embedding dipakai untuk pencarian semantik, RAG, clustering, dan deduplikasi.
-- Vektor datang dari model embedding tersendiri, dan vektor dari model berbeda nggak boleh dicampur, jadi simpan nama model bersama vektornya.
+- An embedding turns text into a vector, and texts with similar meaning produce vectors that sit close together.
+- Cosine similarity measures the closeness of two vectors by their direction, with a value of 1 for exactly the same direction.
+- Embeddings are used for semantic search, RAG, clustering, and deduplication.
+- Vectors come from a separate embedding model, and vectors from different models must not be mixed, so store the model name with the vector.

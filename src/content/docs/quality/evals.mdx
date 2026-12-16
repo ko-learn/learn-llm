@@ -1,17 +1,17 @@
 ---
-title: Eval
-description: Mengukur kualitas jawaban model dengan kumpulan kasus uji dan grader, lalu membandingkan dua versi prompt sebelum perubahan dikirim ke produksi.
+title: "Evals"
+description: "Measure the quality of a model's answers with a set of test cases and graders, then compare two prompt versions before a change goes to production."
 sidebar:
   order: 1
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Tim Seduh mengubah system prompt supaya asistennya terdengar lebih ramah, dan pertanyaan soal retur memang terjawab lebih baik. Seminggu kemudian ketahuan asisten itu juga menjanjikan gratis ongkir ke Makassar, padahal promonya cuma berlaku di Pulau Jawa.
+The Seduh team changes the system prompt so the assistant sounds friendlier, and questions about returns really are answered better. A week later it turns out the assistant also promises free shipping to Makassar, when the promo only applies on Java.
 
-## Kumpulan kasus
+## A set of cases
 
-Eval menjalankan sekumpulan kasus uji ke model lalu menilai setiap jawabannya. Teks jawaban model jarang sama persis dari satu versi ke versi lain, jadi kebanyakan kasus menguji sifat jawaban: harus memuat informasi tertentu, nggak boleh memuat pola tertentu, atau nggak boleh terlalu panjang. Exact match cuma dipakai kalau formatnya memang ketat, seperti pertanyaan pertama di bawah. Fungsi yang menilai disebut **grader**. Di sini setiap grader mengembalikan `true` kalau lulus, atau alasan kalau gagal.
+An eval runs a set of test cases through the model, then scores every answer. The text of a model's answer is rarely exactly the same from one version to the next, so most cases test properties of the answer: it must contain certain information, it must not contain a certain pattern, or it must not be too long. Exact match is only used when the format really is strict, like the first question below. The function that scores is called a **grader**. Here every grader returns `true` if it passes, or a reason if it fails.
 
 ```js title="cases.mjs"
 const exactly = (expected) => (j) => j.trim() === expected || `not exactly "${expected}"`;
@@ -60,11 +60,11 @@ export const cases = [
 ];
 ```
 
-Kasus `opening-hours` sengaja menanyakan hal yang nggak ada di kebijakan toko. Jawaban yang benar justru mengaku nggak tahu.
+The case `opening-hours` deliberately asks about something that isn't in the shop policy. The right answer is to admit not knowing.
 
-## Membandingkan dua versi
+## Comparing two versions
 
-Jawaban di bawah ditulis tangan untuk simulasi. Di eval sungguhan, setiap jawaban didapat dengan memanggil model untuk setiap kasus, sekali dengan prompt lama (A) dan sekali dengan prompt baru (B).
+The answers below are written by hand for the simulation. In a real eval, each answer comes from calling the model for each case, once with the old prompt (A) and once with the new prompt (B).
 
 ```js
 import { cases } from './cases.mjs';
@@ -123,17 +123,17 @@ B fixed: return-grinder, opening-hours
 B broke: min-free-shipping, shipping-outside-java, brewing-difference
 ```
 
-Kalau cuma membaca jawaban retur dan jam buka, versi B terlihat lebih bagus. Eval memperlihatkan harganya: B memperbaiki dua kasus tapi merusak tiga, termasuk janji ongkir yang salah. Bandingkan per kasus, karena dua versi dengan skor total yang sama bisa gagal di kasus yang sangat berbeda.
+If you only read the answers about returns and opening hours, version B looks better. The eval shows the price: B fixes two cases but breaks three, including the wrong shipping promise. Compare per case, because two versions with the same total score can fail on very different cases.
 
-## Juri LLM
+## LLM judges
 
-Sebagian sifat jawaban sulit dicek dengan aturan, misalnya apakah nadanya sopan atau apakah informasi pentingnya lengkap. Untuk itu, model lain bisa diminta menilai jawaban berdasarkan rubrik yang jelas.
+Some properties of an answer are hard to check with rules, for example whether the tone is polite or whether the important information is complete. For those, another model can be asked to score the answer against a clear rubric.
 
-Gambar berikut memperlihatkan alur kerja juri LLM.
+The picture below shows the workflow of an LLM judge.
 
-![Alur juri LLM](../../../assets/diagrams/llm-judge.svg)
+![LLM judge workflow](../../../assets/diagrams/llm-judge.svg)
 
-Gambar: [AMA2210](https://commons.wikimedia.org/wiki/File:LLM-as-a-Judge_workflow.svg), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+Image: [AMA2210](https://commons.wikimedia.org/wiki/File:LLM-as-a-Judge_workflow.svg), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ```md title="Judge rubric"
 You grade the answers of the Seduh coffee shop assistant.
@@ -150,18 +150,18 @@ Score from 1 to 5:
 Write a short reason first, then the score.
 ```
 
-Rubrik dengan contoh per skor membuat penilaian lebih konsisten, dan meminta alasan lebih dulu membantu kamu memeriksa cara juri berpikir. Juri sendiri juga bisa keliru, jadi bandingkan skornya dengan penilaian manusia untuk sebagian kasus sebelum dipercaya. Setiap penilaian juri juga memakan token.
+A rubric with an example for each score makes the judging more consistent, and asking for the reasoning first helps you check how the judge thinks. A judge can be wrong too, so compare its scores with human judgments for some of the cases before trusting it. Every judging call also uses tokens.
 
-Jalankan eval setiap kali prompt, model, atau parameter seperti effort berubah, sebelum perubahan itu sampai ke pelanggan. Kegagalan yang ditemukan di produksi masuk ke kumpulan kasus supaya nggak terulang.
+Run the eval every time the prompt, the model, or a parameter like effort changes, before the change reaches customers. A failure found in production goes into the set of cases so it doesn't happen again.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-- Kalau agent mengubah prompt, minta ia menjalankan eval untuk versi lama dan baru, lalu tampilkan daftar kasus yang diperbaiki dan dirusak di samping persentasenya.
-- Jalankan `git diff` pada file kasus uji. Agent nggak boleh menghapus kasus atau melonggarkan grader supaya angkanya naik.
+<Aside type="tip" title="If an AI agent does the work">
+- If an agent changes a prompt, ask it to run the eval for the old and new versions, then show the list of cases fixed and broken next to the percentages.
+- Run `git diff` on the test case file. The agent must not delete cases or loosen a grader just to raise the numbers.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Perubahan prompt atau model bisa memperbaiki satu kasus sambil merusak kasus lain, dan eval yang memperlihatkannya.
-- Kumpulan kasus berisi input dan sifat jawaban yang diharapkan, karena teks jawaban model jarang sama persis.
-- Grader bisa berupa exact match, aturan seperti kata wajib dan pola terlarang, atau juri LLM dengan rubrik untuk hal yang sulit diukur aturan.
-- Bandingkan versi lama dan baru per kasus sebelum mengirim perubahan, dan tambahkan kegagalan dari produksi ke kumpulan kasus.
+- A change to a prompt or model can fix one case while breaking another, and an eval shows that.
+- A set of cases holds inputs and the expected properties of the answer, because the text of a model's answer is rarely exactly the same.
+- A grader can be an exact match, a rule such as a required word or a forbidden pattern, or an LLM judge with a rubric for things rules can't measure.
+- Compare the old and new versions per case before shipping a change, and add failures from production to the set of cases.

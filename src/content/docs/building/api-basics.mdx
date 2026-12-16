@@ -1,17 +1,17 @@
 ---
-title: Memanggil API
-description: Bentuk request dan respons Messages API, cara mengambil teks dan menghitung biaya dari usage, serta menangani stop_reason dan error.
+title: "Calling the API"
+description: "The shape of a Messages API request and response, how to get the text and work out the cost from usage, and how to handle stop_reason and errors."
 sidebar:
   order: 1
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Toko online Seduh mau memasang asisten yang menjawab pertanyaan soal kopi. Di balik kotak chat-nya, setiap pertanyaan berangkat sebagai satu request HTTP berisi JSON, dan jawabannya pulang sebagai JSON juga.
+The online shop Seduh wants to add an assistant that answers questions about coffee. Behind the chat box, every question leaves as one HTTP request holding JSON, and the answer comes back as JSON too.
 
-## Request pertama
+## The first request
 
-Request ke Messages API minimal berisi `model`, `max_tokens`, dan `messages`. Isi `messages` berupa daftar pesan yang masing-masing punya `role` (`user` atau `assistant`) dan `content`. Instruksi yang berlaku sepanjang percakapan, seperti peran dan gaya bahasa asisten, ditaruh di `system`.
+A request to the Messages API holds at least `model`, `max_tokens`, and `messages`. `messages` is a list of messages that each have a `role` (`user` or `assistant`) and `content`. Instructions that apply for the whole conversation, like the assistant's role and style, go in `system`.
 
 ```js title="ask.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -20,7 +20,7 @@ import Anthropic from '@anthropic-ai/sdk';
 const client = new Anthropic();
 
 const response = await client.messages.create({
-  model: 'nama-model',
+  model: 'claude-opus-5-5',
   max_tokens: 16000,
   system: 'You are the assistant of the Seduh coffee shop. Answer briefly in English.',
   messages: [{ role: 'user', content: 'What is the difference between arabica and robusta?' }],
@@ -31,18 +31,18 @@ for (const block of response.content) {
 }
 ```
 
-`new Anthropic()` mengambil kredensial dari `ant auth login` atau `ANTHROPIC_API_KEY` (lihat [Persiapan](../../getting-started/setup/)), jadi key nggak pernah ditulis di kode. Angka `max_tokens` membatasi seluruh output, termasuk token thinking, jadi jangan dipasang terlalu kecil.
+`new Anthropic()` takes its credentials from `ant auth login` or `ANTHROPIC_API_KEY` (see [Setup](../../getting-started/setup/)), so the key is never written in code. The number `max_tokens` limits all the output, including thinking tokens, so don't set it too low.
 
-## Membaca respons
+## Reading the response
 
-Respons dari request di atas kira-kira seperti ini:
+The response to the request above looks roughly like this:
 
 ```json title="Example response (abbreviated)"
 {
   "id": "msg_01HwQ3Seduh8xKp2",
   "type": "message",
   "role": "assistant",
-  "model": "nama-model",
+  "model": "claude-opus-5-5",
   "content": [
     { "type": "thinking", "thinking": "", "signature": "EuYBCkQIBxgCKkA..." },
     { "type": "text", "text": "Arabica is generally more aromatic with a fruity acidity, while robusta is more bitter and has almost twice the caffeine. For V60, most people choose arabica." }
@@ -59,13 +59,13 @@ Respons dari request di atas kira-kira seperti ini:
 }
 ```
 
-Setiap blok di `content` punya `type`. Di Opus 5.5 thinking selalu aktif dan model sendiri yang menakar seberapa lama ia berpikir, jadi blok `thinking` bisa mendahului `text`. Isinya kosong secara bawaan, tapi tokennya tetap ditagih sebagai output, makanya `output_tokens` mencapai 214 untuk jawaban dua kalimat. Program berikut menyaring blok `text` dan menghitung biayanya dengan harga Opus 5.5 per Desember 2026: $4 per juta token input, $20 per juta token output.
+Every block in `content` has a `type`. On Opus 5.5 thinking is always on and the model decides for itself how long to think, so a `thinking` block can come before `text`. Its contents are empty by default, but its tokens are still billed as output, which is why `output_tokens` reaches 214 for a two-sentence answer. The program below filters the `text` blocks and works out the cost at the Opus 5.5 prices as of December 2026: $4 per million input tokens and $20 per million output tokens.
 
 ```js
 // The example response above, as a JavaScript object
 const response = {
   id: 'msg_01HwQ3Seduh8xKp2',
-  model: 'nama-model',
+  model: 'claude-opus-5-5',
   content: [
     { type: 'thinking', thinking: '', signature: 'EuYBCkQIBxgCKkA...' },
     {
@@ -106,11 +106,11 @@ Output: 214 tokens = $0.004280
 Total : $0.004432, or $4.43 per 1,000 questions
 ```
 
-Output menyumbang hampir seluruh biaya walaupun jawabannya pendek. Cara menekannya dibahas di bab [Biaya dan Keamanan](../../quality/cost-security/).
+Output makes up almost all of the cost even though the answer is short. How to bring it down is covered in the chapter [Cost and Security](../../quality/cost-security/).
 
-## Riwayat percakapan
+## Conversation history
 
-API nggak menyimpan percakapan. Setiap request berdiri sendiri, jadi aplikasimu yang harus mengirim ulang seluruh riwayat di setiap giliran. Model palsu di bawah cuma tahu isi `messages` yang dikirim kepadanya, persis kondisi model sungguhan.
+The API doesn't store conversations. Every request stands alone, so your application has to send the whole history again on every turn. The fake model below only knows what is in the `messages` sent to it, exactly like a real model.
 
 ```js
 // Fake model: only knows the messages that were sent to it.
@@ -141,11 +141,11 @@ Full history: For Gayo brewed with a V60, choose a medium-fine grind, roughly th
 Number of messages sent: 3
 ```
 
-Di kode sungguhan, simpan jawaban model ke riwayat sebagai `{ role: 'assistant', content: response.content }`. Kirim balik blok-bloknya apa adanya, termasuk blok thinking, karena riwayat yang diubah bisa membuat request ditolak. Riwayat yang terus bertambah juga membuat token input membengkak di setiap giliran, seperti dihitung di bab [Context Window](../../how-it-works/context-window/).
+In real code, save the model's answer to the history as `{ role: 'assistant', content: response.content }`. Send the blocks back as they are, including thinking blocks, because a changed history can make the request get rejected. A history that keeps growing also inflates the input tokens on every turn, as worked out in the chapter [Context Window](../../how-it-works/context-window/).
 
-## Cek stop_reason dulu
+## Check stop_reason first
 
-Sebelum menampilkan jawaban, lihat `stop_reason`. `end_turn` berarti model selesai dengan wajar, `max_tokens` berarti jawabannya terpotong di batas, dan `refusal` berarti model menolak, dengan kategorinya di `stop_details`. Nilai `stop_sequence`, `tool_use`, dan `pause_turn` baru muncul kalau kamu memakai stop sequence atau tool (lihat [Tool Calling](../../agent/tool-calling/)).
+Before showing an answer, look at `stop_reason`. `end_turn` means the model finished normally, `max_tokens` means the answer was cut off at the limit, and `refusal` means the model declined, with the category in `stop_details`. The values `stop_sequence`, `tool_use`, and `pause_turn` only appear when you use stop sequences or tools (see [Tool Calling](../../agent/tool-calling/)).
 
 ```js
 const examples = [
@@ -179,11 +179,11 @@ refusal    [refused: cyber] Sorry, I cannot help with this request.
 tool_use   [tool_use not handled yet]
 ```
 
-Jawaban yang terpotong jangan ditampilkan seolah lengkap. Naikkan `max_tokens`, atau pakai [streaming](../../building/streaming/) untuk jawaban yang panjang.
+Don't show a cut-off answer as if it were complete. Raise `max_tokens`, or use [streaming](../../building/streaming/) for long answers.
 
-## Saat request gagal
+## When a request fails
 
-Di produksi kamu akan bertemu 429 (`rate_limit_error`), saat request atau token per menit melewati batas akun atau batas belanja bulanan tercapai, dan 529 (`overloaded_error`), saat server sedang penuh. SDK otomatis mencoba ulang keduanya, dua kali secara bawaan, jadi jangan bikin loop retry sendiri. Error yang tetap sampai ke kodemu berarti percobaannya sudah habis. Tangkap dengan kelas error SDK, urut dari yang paling spesifik, dan jangan mencocokkan teks pesannya.
+In production you will meet 429 (`rate_limit_error`), when requests or tokens per minute pass the account limit or the monthly spend limit is reached, and 529 (`overloaded_error`), when the servers are full. The SDK retries both automatically, twice by default, so don't write your own retry loop. An error that still reaches your code means the attempts ran out. Catch it with the SDK's error classes, from the most specific to the general, and don't match on the message text.
 
 ```js title="safe.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -192,7 +192,7 @@ const client = new Anthropic({ maxRetries: 4 }); // the default is 2
 
 try {
   const response = await client.messages.create({
-    model: 'nama-model',
+    model: 'claude-opus-5-5',
     max_tokens: 16000,
     messages: [{ role: 'user', content: 'What time is the last order shipped?' }],
   });
@@ -213,19 +213,19 @@ try {
 ```
 
 <Aside type="caution">
-Contoh kode lama sering mengirim `temperature`, `top_p`, `top_k`, atau mengisi awal jawaban assistant (prefill). Opus 5.5 menolak semuanya dengan error 400 (lihat [Memilih Token Berikutnya](../../how-it-works/token-prediction/)). Kedalaman berpikir diatur lewat `output_config: { effort: 'low' }` sampai `'max'`, sementara bentuk jawaban diatur lewat instruksi di prompt.
+Old code samples often send `temperature`, `top_p`, `top_k`, or fill in the start of the assistant's answer (prefill). Opus 5.5 rejects all of them with a 400 error (see [Choosing the Next Token](../../how-it-works/token-prediction/)). The depth of thinking is set through `output_config: { effort: 'low' }` up to `'max'`, while the shape of the answer is set through instructions in the prompt.
 </Aside>
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-- Cari loop retry buatan sendiri di sekitar `messages.create`, misalnya `for` atau `while` dengan `setTimeout`. Hapus, dan atur jumlah percobaan lewat `maxRetries`.
-- Cek string model persis `nama-model`, tanpa akhiran tanggal.
-- Cari `content[0].text`. Blok pertama bisa saja `thinking`, jadi ganti dengan penyaringan `type === 'text'`.
-- Pastikan ada pengecekan `stop_reason` sebelum teks jawaban dipakai.
+<Aside type="tip" title="If an AI agent does the work">
+- Look for a home-made retry loop around `messages.create`, for example a `for` or `while` with `setTimeout`. Remove it, and set the number of attempts through `maxRetries`.
+- Check that the model string is the exact ID from the docs, with no date suffix.
+- Look for `content[0].text`. The first block may be `thinking`, so replace it with a filter on `type === 'text'`.
+- Make sure there is a `stop_reason` check before the answer text is used.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Request berisi `model`, `max_tokens`, `messages`, dan opsional `system`. SDK membaca kredensial dari environment, jadi key nggak pernah ada di kode.
-- `content` berupa array blok. Ambil teks dengan menyaring `type === 'text'`, dan ingat token thinking ikut ditagih sebagai output.
-- API nggak mengingat apa pun, jadi setiap giliran mengirim ulang seluruh riwayat, termasuk `response.content` apa adanya.
-- Cek `stop_reason` sebelum memakai jawaban. Error 429 dan 529 sudah dicoba ulang oleh SDK, sisanya tangkap dengan kelas error-nya.
+- A request holds `model`, `max_tokens`, `messages`, and optionally `system`. The SDK reads credentials from the environment, so the key is never in code.
+- `content` is an array of blocks. Get the text by filtering `type === 'text'`, and remember that thinking tokens are billed as output.
+- The API remembers nothing, so every turn sends the whole history again, including `response.content` as it is.
+- Check `stop_reason` before using the answer. The SDK already retries errors 429 and 529, and the rest you catch with its error classes.

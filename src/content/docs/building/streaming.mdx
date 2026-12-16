@@ -1,26 +1,26 @@
 ---
-title: Streaming
-description: Menampilkan jawaban model sepotong demi sepotong lewat streaming, dari urutan event SSE sampai helper SDK dan cara merender teksnya di UI.
+title: "Streaming"
+description: "Show the model's answer piece by piece with streaming, from the order of SSE events to the SDK helpers and how to render the text in a UI."
 sidebar:
   order: 2
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Seorang pelanggan Seduh minta panduan lengkap menyeduh V60, dan model butuh setengah menit untuk menulis jawabannya. Tanpa streaming, selama itu dia cuma melihat ikon loading berputar.
+A Seduh customer asks for a full guide to brewing V60, and the model needs half a minute to write the answer. Without streaming, all that time the customer only sees a spinning loading icon.
 
-## Kenapa streaming
+## Why stream
 
-Dengan streaming, API mengirim jawaban sepotong demi sepotong selagi model menulisnya, jadi kalimat pertama sudah tampil jauh sebelum kalimat terakhir selesai. Untuk jawaban panjang, streaming juga lebih aman. Koneksi yang lama diam tanpa data bisa diputus jaringan, dan SDK resmi bahkan menolak request non-streaming dengan `max_tokens` besar yang diperkirakan berjalan lebih dari sekitar 10 menit. Patokannya: input atau output panjang, atau `max_tokens` besar, berarti pakai streaming.
+With streaming, the API sends the answer piece by piece while the model writes it, so the first sentence shows up long before the last one is finished. For long answers, streaming is also safer. A connection that stays silent for a long time can be cut by the network, and the official SDK even refuses a non-streaming request with a large `max_tokens` that is expected to run longer than about 10 minutes. The rule of thumb: long input or output, or a large `max_tokens`, means use streaming.
 
-## Event demi event
+## Event by event
 
-Stream dikirim dalam format Server-Sent Events (SSE). Setiap event berisi baris `event:` untuk jenisnya dan baris `data:` berisi JSON, dipisahkan baris kosong. Program di bawah membaca contoh stream untuk pertanyaan soal suhu air seduh. Supaya pendek, contoh ini nggak memuat blok thinking. Kalau model berpikir dulu, blok itu datang lebih awal di `index` 0 dan teks jawaban menyusul di blok berikutnya.
+The stream comes in the Server-Sent Events (SSE) format. Each event has an `event:` line for its type and a `data:` line holding JSON, separated by a blank line. The program below reads a sample stream for a question about brewing water temperature. To keep it short, this sample has no thinking block. If the model thinks first, that block arrives earlier at `index` 0 and the answer text follows in the next block.
 
 ```js
 // Example raw stream (abbreviated)
 const raw = `event: message_start
-data: {"type":"message_start","message":{"id":"msg_01Seduh","type":"message","role":"assistant","model":"nama-model","content":[],"usage":{"input_tokens":31}}}
+data: {"type":"message_start","message":{"id":"msg_01Seduh","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"usage":{"input_tokens":31}}}
 
 event: content_block_start
 data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
@@ -93,11 +93,11 @@ Text: About 90 to 94 degrees Celsius. If the water has just boiled, let it rest 
 stop_reason: end_turn, input: 31 tokens, output: 24 tokens
 ```
 
-Token input sudah diketahui sejak `message_start`, tapi `stop_reason` dan token output baru datang di `message_delta`, menjelang akhir. Event yang nggak kamu butuhkan, seperti `ping`, cukup dilewati.
+The input tokens are already known from `message_start`, but `stop_reason` and the output tokens only arrive in `message_delta`, near the end. Events you don't need, like `ping`, can simply be skipped.
 
-## Helper dari SDK
+## The SDK helper
 
-Di aplikasi sungguhan kamu nggak perlu mem-parse SSE sendiri. `client.messages.stream()` mengurus koneksi dan merakit event tadi menjadi pesan.
+In a real application you don't need to parse SSE yourself. `client.messages.stream()` handles the connection and assembles those events into a message.
 
 ```js title="stream.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -105,7 +105,7 @@ import Anthropic from '@anthropic-ai/sdk';
 const client = new Anthropic();
 
 const stream = client.messages.stream({
-  model: 'nama-model',
+  model: 'claude-opus-5-5',
   max_tokens: 64000,
   messages: [{ role: 'user', content: 'Write a complete guide to brewing V60 for beginners.' }],
 });
@@ -125,11 +125,11 @@ try {
 }
 ```
 
-Event `text` memberi potongan teks satu per satu. `finalMessage()` menunggu stream selesai lalu mengembalikan pesan utuh, sama bentuknya dengan hasil `messages.create()`. Request yang di-stream boleh memakai `max_tokens` besar seperti 64000 di sini. Kalau cuma butuh event mentahnya, `messages.create()` dengan `stream: true` mengembalikan async iterable yang lebih hemat memori karena nggak merakit pesan akhir.
+The `text` event hands over the text pieces one by one. `finalMessage()` waits for the stream to finish and returns the whole message, in the same shape as the result of `messages.create()`. A streamed request may use a large `max_tokens` like the 64000 here. If you only need the raw events, `messages.create()` with `stream: true` returns an async iterable that uses less memory because it doesn't assemble the final message.
 
-## Menampilkan di UI
+## Showing it in a UI
 
-Kalau Opus 5.5 berpikir dulu, isi thinking-nya kosong secara bawaan, jadi dari sisi pelanggan stream terlihat seperti jeda panjang sebelum teks pertama. Tampilkan indikator "Thinking..." sampai potongan pertama tiba. Setelah teks mengalir, jangan memperbarui DOM untuk setiap potongan. Kumpulkan dulu di buffer, lalu render paling sering tiap 100 ms. Waktu tiba di simulasi ini karangan, tapi polanya sama.
+When Opus 5.5 thinks first, its thinking content is empty by default, so from the customer's side the stream looks like a long pause before the first text. Show a "Thinking..." indicator until the first piece arrives. Once text is flowing, don't update the DOM for every piece. Collect it in a buffer first, then render at most every 100 ms. The arrival times in this simulation are made up, but the pattern is the same.
 
 ```js
 // Text chunks from the stream and their arrival time (ms since the request was sent)
@@ -177,21 +177,21 @@ console.log(`${chunks.length} chunks, ${renderCount} renders`);
 9 chunks, 4 renders
 ```
 
-Sembilan potongan cukup dirender empat kali, dan sisa buffer dikirim saat `message_stop`. Untuk tombol Berhenti, panggil `stream.abort()`.
+Nine pieces only need four renders, and the rest of the buffer is sent on `message_stop`. For a Stop button, call `stream.abort()`.
 
 <Aside type="caution">
-Error yang muncul setelah stream berjalan nggak dicoba ulang oleh SDK. Di TypeScript error itu datang sebagai `APIError` umum, bahkan kalau penyebabnya rate limit, jadi tangkap sendiri seperti di `stream.js`. Biarkan teks yang sudah tampil, tandai jawabannya belum lengkap, dan sediakan tombol coba lagi.
+An error that appears after the stream has started is not retried by the SDK. In TypeScript it arrives as a generic `APIError`, even if the cause is a rate limit, so catch it yourself as in `stream.js`. Leave the text that was already shown, mark the answer as incomplete, and offer a retry button.
 </Aside>
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-- Jalankan `grep -rn "max_tokens" src/` dan cek setiap request dengan angka besar memakai `messages.stream`.
-- Cek `finalMessage()` di-await di dalam `try`, tanpa dibungkus `new Promise` buatan sendiri.
-- Kirim satu pertanyaan panjang lewat aplikasinya. Indikator berpikir harus muncul lebih dulu, lalu teks bertambah sedikit demi sedikit.
+<Aside type="tip" title="If an AI agent does the work">
+- Run `grep -rn "max_tokens" src/` and check that every request with a large number uses `messages.stream`.
+- Check that `finalMessage()` is awaited inside a `try`, without being wrapped in a home-made `new Promise`.
+- Send one long question through the app. The thinking indicator should show first, then the text grows little by little.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Streaming mengirim jawaban sepotong demi sepotong, jadi teks pertama tampil lebih cepat dan request panjang nggak menggantung tanpa data.
-- Urutannya `message_start`, lalu per blok `content_block_start`, delta, dan `content_block_stop`, ditutup `message_delta` (berisi `stop_reason` dan token output) dan `message_stop`.
-- `client.messages.stream()` memberi event `text` untuk potongan teks dan `finalMessage()` untuk pesan utuhnya.
-- Di UI, tampilkan indikator berpikir sampai teks pertama tiba, render lewat buffer, dan tangani sendiri error yang muncul di tengah stream.
+- Streaming sends the answer piece by piece, so the first text shows up sooner and long requests don't hang with no data.
+- The order is `message_start`, then for each block `content_block_start`, deltas, and `content_block_stop`, closed by `message_delta` (holding `stop_reason` and the output tokens) and `message_stop`.
+- `client.messages.stream()` gives a `text` event for pieces of text and `finalMessage()` for the whole message.
+- In a UI, show a thinking indicator until the first text arrives, render through a buffer, and handle errors in the middle of a stream yourself.

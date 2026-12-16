@@ -1,17 +1,17 @@
 ---
-title: Tool Calling
-description: Cara model meminta kodemu menjalankan fungsi lewat blok tool_use, dan cara mengirim hasilnya kembali sebagai tool_result.
+title: "Tool Calling"
+description: "How a model asks your code to run a function through a tool_use block, and how to send the result back as a tool_result."
 sidebar:
   order: 1
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Pelanggan bertanya ke asisten Seduh, "Is Gayo 250 gram still available?" Angka stoknya tersimpan di database gudang, dan model nggak punya akses ke sana. Lewat tool calling, model bisa meminta kodemu mengeceknya.
+A customer asks the Seduh assistant, "Is Gayo 250 gram still available?" The stock number lives in the warehouse database, and the model has no access to it. With tool calling, the model can ask your code to check.
 
-## Mendefinisikan tool
+## Defining a tool
 
-Sebuah tool terdiri dari `name`, `description`, dan `input_schema` berupa JSON Schema untuk inputnya. Model nggak pernah melihat kode fungsimu. Ia memutuskan kapan memanggil tool hanya dari nama dan deskripsinya, jadi tulis deskripsi yang menyebut kapan tool itu dipakai. Deskripsi per properti, seperti contoh format SKU di bawah, ikut dibaca juga. Dengan `strict: true`, input dari model dijamin cocok dengan schema, asal schema-nya mencantumkan `required` dan `additionalProperties: false`.
+A tool is made of a `name`, a `description`, and an `input_schema`, which is a JSON Schema for its input. The model never sees the code of your function. It decides when to call a tool only from the name and description, so write a description that says when the tool is used. Descriptions on each property, like the SKU format example below, are read too. With `strict: true`, the input from the model is guaranteed to match the schema, as long as the schema lists `required` and `additionalProperties: false`.
 
 ```js title="tools.mjs"
 // Tool definition sent to the API
@@ -39,9 +39,9 @@ export function checkStock({ sku }) {
 }
 ```
 
-## Satu putaran tool calling
+## One round of tool calling
 
-Saat butuh tool, model membalas dengan blok `tool_use` dan `stop_reason: 'tool_use'`. Kodemu menyimpan balasan itu utuh ke riwayat, menjalankan fungsinya, lalu mengirim blok `tool_result` dengan `tool_use_id` yang sama. Model palsu di bawah sudah diskenariokan untuk meminta `check_stock` sekali, jadi fokuslah pada kode di sekitarnya.
+When it needs a tool, the model replies with a `tool_use` block and `stop_reason: 'tool_use'`. Your code saves that reply in full to the history, runs the function, then sends a `tool_result` block with the same `tool_use_id`. The fake model below is scripted to ask for `check_stock` once, so focus on the code around it.
 
 ```js
 import { checkStock } from './tools.mjs';
@@ -109,11 +109,11 @@ if (response.stop_reason === 'tool_use') {
   text: Yes, we still have it. Only 12 bags of Gayo 250 gram are left.
 ```
 
-Model nggak menyentuh gudang sama sekali. Ia cuma menulis permintaan `{"sku":"GAYO-250"}`, dan angka 12 datang dari `checkStock` di kodemu. Hasil tool dikirim dengan role `user`, karena dari sisi API semua yang bukan tulisan model datang dari pihak user. Kalau SKU-nya nggak terdaftar, `checkStock` mengembalikan objek `error`. Bab [Agent Loop](../agent-loop/) menandai hasil seperti itu dengan `is_error: true` supaya model bisa memperbaiki langkahnya.
+The model never touches the warehouse. It only writes the request `{"sku":"GAYO-250"}`, and the number 12 comes from `checkStock` in your code. The tool result is sent with the role `user`, because from the API's point of view everything that isn't the model's own writing comes from the user side. If the SKU isn't registered, `checkStock` returns an `error` object. The chapter [Agent Loop](../agent-loop/) marks a result like that with `is_error: true` so the model can fix its step.
 
-## Request sungguhan
+## A real request
 
-Versi dengan API asli memakai definisi tool yang sama. Daftar SKU ditaruh di `system` supaya model tahu kode produk yang valid.
+The version with the real API uses the same tool definition. The list of SKUs goes in `system` so the model knows which product codes are valid.
 
 ```js title="stock.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -121,7 +121,7 @@ import { checkStockTool, checkStock } from './tools.mjs';
 
 const client = new Anthropic();
 const params = {
-  model: 'nama-model',
+  model: 'claude-opus-5-5',
   max_tokens: 16000,
   system: 'You are the assistant of the Seduh coffee shop. Available SKUs: GAYO-250 (Gayo 250 g), TORAJA-250 (Toraja 250 g), FILTER-V60 (V60 filter paper).',
   tools: [checkStockTool],
@@ -150,21 +150,21 @@ for (const b of response.content) {
 }
 ```
 
-Request kedua membawa `tools` lagi dan seluruh riwayat, termasuk blok thinking dari balasan pertama. Kalau model butuh tool lebih dari sekali, `if` di atas berubah menjadi loop, dan itu topik bab [Agent Loop](../agent-loop/).
+The second request carries `tools` again and the whole history, including the thinking block from the first reply. If the model needs a tool more than once, the `if` above turns into a loop, and that is the topic of the chapter [Agent Loop](../agent-loop/).
 
 <Aside type="caution">
-Memaksa model memanggil tool dengan `tool_choice` bertipe `any` atau `tool` ditolak dengan error 400 di Opus 5.5. Bawaannya `auto`, jadi model boleh menjawab langsung tanpa tool. Tulis di prompt kapan tool harus dipakai, lalu cek apakah balasannya memang berisi blok `tool_use`.
+Forcing the model to call a tool with a `tool_choice` of type `any` or `tool` is rejected with a 400 error on Opus 5.5. The default is `auto`, so the model may answer directly without a tool. Write in the prompt when a tool must be used, then check that the reply really contains a `tool_use` block.
 </Aside>
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-- Baca `description` setiap tool dan cek ada kalimat yang menyebut kapan tool itu dipanggil.
-- Untuk tool dengan `strict: true`, cek setiap `input_schema` punya `required` dan `additionalProperties: false`.
-- Panggil langsung handler tool yang mengubah data dengan input ngawur, misalnya jumlah `-3` atau SKU yang nggak ada. Handler-nya harus menolak, karena schema cuma menjamin bentuk input, nggak menjamin isinya masuk akal.
+<Aside type="tip" title="If an AI agent does the work">
+- Read the `description` of every tool and check there is a sentence saying when the tool is called.
+- For tools with `strict: true`, check every `input_schema` has `required` and `additionalProperties: false`.
+- Call the handler of a tool that changes data directly with nonsense input, for example a quantity of `-3` or an SKU that doesn't exist. The handler must refuse, because a schema only guarantees the shape of the input, not that its contents make sense.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Tool didefinisikan dengan `name`, `description`, dan `input_schema`. Model memilih tool hanya dari nama dan deskripsinya.
-- Saat butuh tool, model berhenti dengan `stop_reason: 'tool_use'` dan blok `tool_use` berisi id serta input.
-- Kodemu menyimpan balasan assistant utuh, menjalankan fungsinya, lalu mengirim `tool_result` dengan `tool_use_id` yang sama dalam pesan `user`.
-- Model nggak menjalankan apa pun sendiri. Validasi isi input tetap tugas kodemu, terutama untuk tool yang mengubah data.
+- A tool is defined with a `name`, `description`, and `input_schema`. The model picks a tool only from its name and description.
+- When it needs a tool, the model stops with `stop_reason: 'tool_use'` and a `tool_use` block holding an id and the input.
+- Your code saves the assistant reply in full, runs the function, then sends a `tool_result` with the same `tool_use_id` in a `user` message.
+- The model runs nothing itself. Checking that the input makes sense is still your code's job, especially for tools that change data.

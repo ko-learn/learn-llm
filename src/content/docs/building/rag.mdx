@@ -1,23 +1,23 @@
 ---
-title: RAG
-description: Membuat model menjawab dari dokumenmu sendiri dengan RAG, mulai dari memecah dokumen, mengambil chunk yang relevan, sampai menyusun prompt yang menyebut sumber.
+title: "RAG"
+description: "Make a model answer from your own documents with RAG, from splitting documents and fetching relevant chunks to building a prompt that names its sources."
 sidebar:
   order: 3
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Kebijakan retur, pengiriman, dan garansi Seduh tersimpan di beberapa dokumen internal yang nggak pernah dibaca model. Jadi saat ada yang bertanya apakah grinder yang rusak saat tiba boleh diretur, model cuma bisa menebak, dan tebakannya bisa terdengar sangat meyakinkan.
+The Seduh return, shipping, and warranty policies live in a few internal documents that the model never read. So when someone asks whether a grinder that arrived broken can be returned, the model can only guess, and its guess can sound very convincing.
 
-## Chunk dan vektor
+## Chunks and vectors
 
-RAG (retrieval-augmented generation) menambal kekurangan itu: cari potongan dokumen yang relevan, tempel di prompt, lalu minta model menjawab dari situ. Dokumen dipecah dulu menjadi potongan kecil yang disebut **chunk**, di sini satu paragraf per chunk, lalu setiap chunk diubah menjadi vektor. Sistem sungguhan memakai model [embedding](../../how-it-works/embedding/). Modul di bawah cuma menghitung kata (bag-of-words) supaya bisa jalan tanpa API.
+RAG (retrieval-augmented generation) fills that gap: find the relevant pieces of the documents, paste them in the prompt, then ask the model to answer from them. Documents are first split into small pieces called **chunks**, here one paragraph per chunk, and every chunk is turned into a vector. A real system uses an [embedding](../../how-it-works/embedding/) model. The module below only counts words (bag-of-words) so it can run without an API.
 
-Gambar berikut memperlihatkan alur lengkapnya, dari dokumen sampai jawaban model.
+The picture below shows the whole flow, from documents to the model's answer.
 
-![Alur RAG](../../../assets/diagrams/rag-flow.svg)
+![The RAG flow](../../../assets/diagrams/rag-flow.svg)
 
-Gambar: [Turtlecrown](https://commons.wikimedia.org/wiki/File:RAG_diagram.svg), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Image: [Turtlecrown](https://commons.wikimedia.org/wiki/File:RAG_diagram.svg), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ```js title="documents.mjs"
 // Seduh shop policy. Each paragraph becomes one chunk.
@@ -105,11 +105,11 @@ warranty-1  An electric grinder has a 1-year warranty for machine defects. A war
 warranty-2  Burrs that become dull from normal use are not covered by the warranty.
 ```
 
-Di produksi, vektor setiap chunk dihitung sekali lalu disimpan, biasanya di vector database, dan baru dihitung ulang saat dokumennya berubah.
+In production, the vector of every chunk is computed once and then stored, usually in a vector database, and only computed again when the document changes.
 
-## Mengambil chunk terdekat
+## Fetching the nearest chunks
 
-Pertanyaan pelanggan diubah menjadi vektor dengan cara yang sama, dibandingkan dengan semua chunk memakai cosine similarity, lalu tiga skor tertinggi diambil.
+The customer's question is turned into a vector the same way, compared with all the chunks using cosine similarity, and the three highest scores are taken.
 
 ```js
 import { search } from './documents.mjs';
@@ -126,11 +126,11 @@ for (const c of search(question)) {
 0.134  warranty-1  An electric grinder has a 1-year warranty for machine defects. A warranty claim needs a proof of purchase.
 ```
 
-`returns-3` paling cocok karena memuat grinder, damaged, dan return. `warranty-1` ikut terambil cuma karena menyebut grinder. Chunk berlebih seperti ini masih aman, asal aturan 7 hari di `returns-1` juga terbawa.
+`returns-3` matches best because it holds grinder, damaged, and return. `warranty-1` is also fetched just because it mentions a grinder. An extra chunk like this is still safe, as long as the 7 day rule in `returns-1` comes along too.
 
-## Menyusun prompt
+## Building the prompt
 
-Chunk terpilih dibungkus tag `<documents>` beserta id-nya, supaya model bisa memisahkan data dari instruksi dan menyebut sumbernya.
+The chosen chunks are wrapped in a `<documents>` tag with their ids, so the model can separate data from instructions and name its sources.
 
 ```js
 import { search } from './documents.mjs';
@@ -170,11 +170,11 @@ If the answer is not in the documents, say you do not know and suggest contactin
 Question: My grinder arrived damaged. Can I return it?
 ```
 
-Instruksi "hanya dari dokumen" menahan model supaya nggak menambal dengan pengetahuan umum. Id dalam kurung siku memudahkan kamu mengecek setiap klaim, dan izin menjawab "nggak tahu" mengurangi jawaban karangan (lihat [Halusinasi](../../prompting/hallucination/)). Prompt ini dikirim sebagai pesan `user` seperti di bab [Memanggil API](../api-basics/).
+The instruction "only from the documents" keeps the model from filling gaps with general knowledge. The ids in square brackets make it easy for you to check each claim, and permission to answer "I don't know" reduces made-up answers (see [Hallucination](../../prompting/hallucination/)). This prompt is sent as a `user` message like in the chapter [Calling the API](../api-basics/).
 
-## Saat RAG meleset
+## When RAG misses
 
-Pelanggan lain menanyakan hal yang sama dengan kata-kata berbeda.
+Another customer asks the same thing in different words.
 
 ```js
 import { search, vector } from './documents.mjs';
@@ -189,20 +189,20 @@ Keywords: mill, bought, faulty, want, give, back
 Results: []
 ```
 
-Maknanya sama persis, tapi nggak ada satu kata pun yang cocok, jadi hasilnya kosong. Model embedding sungguhan mengerti bahwa mill mirip grinder, walaupun tetap bisa meleset. Dua kegagalan lain juga sering terjadi: chunk yang memotong aturan di tengah sehingga syaratnya tercecer, dan dokumen basi karena index nggak diperbarui setelah kebijakan berubah. Untuk kasus terakhir, model akan menjawab dengan yakin dari aturan lama.
+The meaning is exactly the same, but not one word matches, so the result is empty. A real embedding model understands that mill is close to grinder, though it can still miss. Two other failures are common too: a chunk that cuts a rule in the middle so its conditions are scattered, and stale documents because the index wasn't updated after a policy changed. In that last case, the model answers confidently from the old rule.
 
-Untuk dokumen sedikit, RAG malah bisa jadi beban. Context window Opus 5.5 per Desember 2026 sebesar 1 juta token, jadi kebijakan Seduh bisa dikirim utuh di setiap request dengan prompt caching supaya bagian yang berulang lebih murah (lihat [Biaya dan Keamanan](../../quality/cost-security/)). RAG baru sepadan saat dokumennya terlalu banyak untuk dikirim semua.
+For a small number of documents, RAG can even be a burden. The context window of Opus 5.5 as of December 2026 is 1 million tokens, so the Seduh policies can be sent whole in every request, with prompt caching so the repeated part is cheaper (see [Cost and Security](../../quality/cost-security/)). RAG only pays off when there are too many documents to send them all.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-- Minta agent mencetak prompt final untuk satu pertanyaan uji. Cek chunk yang masuk memang relevan dan instruksi "hanya dari dokumen" ikut terkirim.
-- Ubah satu angka di dokumen sumber, misalnya 7 hari menjadi 14 hari, jalankan ulang indexing, lalu tanyakan lagi. Jawabannya harus ikut berubah.
-- Tanyakan hal yang nggak ada di dokumen, seperti jam buka toko. Jawaban yang benar: nggak tahu.
+<Aside type="tip" title="If an AI agent does the work">
+- Ask the agent to print the final prompt for one test question. Check that the chunks that went in are really relevant and that the "only from the documents" instruction was sent too.
+- Change one number in the source document, for example 7 days to 14 days, run the indexing again, then ask again. The answer must change with it.
+- Ask something that isn't in the documents, like the shop's opening hours. The right answer is: I don't know.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- RAG mengambil chunk dokumen yang relevan, menempelkannya di prompt, dan meminta model menjawab hanya dari situ sambil menyebut sumbernya.
-- Chunk dan pertanyaan diubah menjadi vektor lalu dibandingkan dengan cosine similarity. Di produksi, vektornya berasal dari model embedding.
-- Bungkus setiap chunk dengan tag ber-id dan izinkan model menjawab "nggak tahu".
-- Waspadai chunk yang memotong aturan, retrieval yang meleset karena beda kata, dan dokumen basi.
-- Kalau dokumennya sedikit, kirim semuanya dan pakai prompt caching.
+- RAG fetches the relevant document chunks, pastes them in the prompt, and asks the model to answer only from them while naming its sources.
+- Chunks and the question are turned into vectors and compared with cosine similarity. In production, the vectors come from an embedding model.
+- Wrap every chunk in a tag with an id and let the model answer "I don't know".
+- Watch for chunks that cut a rule, retrieval that misses because of different wording, and stale documents.
+- If there are few documents, send them all and use prompt caching.

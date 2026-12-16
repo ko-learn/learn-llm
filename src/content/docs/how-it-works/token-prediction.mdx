@@ -1,19 +1,19 @@
 ---
-title: Memilih Token Berikutnya
-description: Cara model mengubah skor jadi peluang, memilih token dengan greedy atau sampling, dan apa yang bisa kamu atur di API model.
+title: "Choosing the Next Token"
+description: "How a model turns scores into probabilities, picks a token with greedy or sampling, and what you can set in the model API."
 sidebar:
   order: 2
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Kirim prompt yang sama dua kali, dan jawabannya bisa beda. Penyebabnya ada di cara token berikutnya dipilih: model menghitung peluang untuk banyak kandidat, lalu salah satunya diundi.
+Send the same prompt twice, and the answer can differ. The cause is in how the next token is chosen: the model works out probabilities for many candidates, then one of them is drawn.
 
-## Dari skor ke peluang
+## From scores to probabilities
 
-Di setiap langkah, model memberi skor ke setiap token di vocabulary. Skor mentah ini disebut logit, dan angkanya bisa berapa saja. Fungsi softmax mengubahnya jadi peluang: setiap skor dijadikan eksponen lalu dibagi totalnya, jadi hasilnya positif semua dan jumlahnya 100%.
+At each step, the model gives a score to every token in the vocabulary. These raw scores are called logits, and they can be any number. The softmax function turns them into probabilities: each score is used as an exponent and divided by the total, so the results are all positive and add up to 100%.
 
-Contoh di bab ini memakai teks `Coffee tastes best when` dengan lima kandidat dan logit karangan sendiri. Fungsi-fungsinya disimpan di satu file supaya bisa dipakai ulang.
+The examples in this chapter use the text `Coffee tastes best when` with five candidates and logits made up for the purpose. The functions are kept in one file so they can be reused.
 
 ```js title="sampling.mjs"
 // Turn scores (logits) into probabilities. Temperature divides the scores first.
@@ -66,11 +66,11 @@ night      logit 1.4  probability 8.1%
 late-night logit 0.3  probability 2.7%
 ```
 
-Selisih logit setengah poin antara `morning` dan `rain` berubah jadi selisih peluang yang lumayan, karena eksponen memperbesar perbedaan. Model sungguhan menghitung ini untuk seluruh vocabulary di setiap langkah.
+A logit gap of half a point between `morning` and `rain` becomes a decent gap in probability, because the exponent magnifies differences. A real model works this out for the whole vocabulary at every step.
 
-## Greedy atau sampling
+## Greedy or sampling
 
-Greedy selalu mengambil kandidat dengan peluang terbesar. Sampling mengundi sesuai peluang, jadi `morning` keluar kira-kira 44 dari 100 kali dan `late-night` sekitar 3 kali.
+Greedy always takes the candidate with the highest probability. Sampling draws according to the probabilities, so `morning` comes out about 44 times in 100 and `late-night` about 3 times.
 
 ```js
 import { softmax, seededRandom, sample } from './sampling.mjs';
@@ -91,11 +91,11 @@ greedy  : morning morning morning morning morning morning morning morning
 sampling: rain morning rain morning morning chill morning rain
 ```
 
-Greedy konsisten, tapi untuk teks panjang hasilnya cenderung datar dan mudah terjebak mengulang frasa yang sama. Sampling memberi variasi, dan inilah sebab prompt yang sama bisa menghasilkan jawaban berbeda. Seed di contoh ini cuma supaya hasilnya bisa diulang.
+Greedy is consistent, but for long text the result tends to be flat and easily gets stuck repeating the same phrase. Sampling gives variety, and this is why the same prompt can produce different answers. The seed in this example is only there so the result can be repeated.
 
 ## Temperature
 
-Temperature membagi setiap logit sebelum softmax. Nilai di bawah 1 memperlebar jarak antarskor, jadi kandidat teratas makin dominan. Nilai di atas 1 merapatkannya, jadi kandidat yang tadinya jarang ikut kebagian. Ketiga baris sampel di bawah memakai seed yang sama, jadi perbedaannya murni karena temperature.
+Temperature divides every logit before softmax. A value below 1 widens the gaps between scores, so the top candidate dominates more. A value above 1 narrows them, so candidates that were rare get a share. The three sample rows below use the same seed, so the difference is purely because of temperature.
 
 ```js
 import { softmax, seededRandom, sample } from './sampling.mjs';
@@ -122,11 +122,11 @@ T=2: morning 32.4%, rain 25.2%, chill 20.6%, night 13.8%, late-night 8.0%
   samples: morning rain rain chill rain night
 ```
 
-Di `T=0.5`, `morning` menang empat dari enam kali. Di `T=2`, `night` mulai ikut muncul. Temperature rendah cocok untuk tugas yang jawabannya harus stabil, seperti mengambil data dari teks. Temperature tinggi memberi variasi untuk brainstorming, dengan risiko jawaban makin melantur.
+At `T=0.5`, `morning` wins four times out of six. At `T=2`, `night` starts to show up. A low temperature suits tasks where the answer must be stable, like pulling data out of text. A high temperature gives variety for brainstorming, with the risk of the answer wandering more.
 
-## Top-k, top-p, dan satu token per langkah
+## Top-k, top-p, and one token per step
 
-Ada dua cara lain untuk membatasi undian. Top-k cuma menyisakan k kandidat teratas, sementara top-p menyisakan kandidat teratas sampai peluang totalnya mencapai p. Keduanya membuang ekor panjang token yang peluangnya kecil satu per satu, tapi kalau dijumlah bisa lumayan.
+There are two other ways to limit the draw. Top-k keeps only the top k candidates, while top-p keeps the top candidates until their total probability reaches p. Both cut off the long tail of tokens with small probability one by one, but added together they can be quite a lot.
 
 ```js
 import { softmax } from './sampling.mjs';
@@ -152,11 +152,11 @@ top-k=2  : morning, rain
 top-p=0.9: morning, rain, chill, night (total 97.3%)
 ```
 
-Setelah satu token terpilih, token itu ditempel ke teks, lalu seluruh proses diulang untuk token berikutnya sampai model menghasilkan token penanda selesai atau batas `max_tokens` tercapai. Jawaban 300 token berarti 300 langkah seperti tadi. Karena setiap pilihan ikut menentukan langkah berikutnya, satu undian yang beda di awal bisa membawa jawaban ke arah yang jauh berbeda.
+After one token is chosen, it is appended to the text, then the whole process repeats for the next token until the model produces an end marker token or the `max_tokens` limit is reached. A 300 token answer means 300 steps like the one above. Because every choice affects the next step, one different draw early on can take the answer in a very different direction.
 
-## Di API model
+## In the model API
 
-Model terbaru nggak menerima `temperature`, `top_p`, dan `top_k` sama sekali: request yang menyertakan salah satunya, berapa pun nilainya, gagal dengan error 400. Pengaturan yang tersedia justru `effort`, yaitu seberapa dalam model berpikir sebelum menjawab: `low`, `medium` (bawaan), `high`, `xhigh`, atau `max`. Di Opus 5.5 proses berpikir ini selalu aktif dan token-nya ditagih sebagai output, jadi effort rendah lebih cepat dan murah, sementara effort tinggi lebih teliti untuk tugas sulit.
+The newest models don't accept `temperature`, `top_p`, and `top_k` at all: a request that includes any of them, whatever the value, fails with a 400 error. The setting that is available is `effort`, how deeply the model thinks before answering: `low`, `medium` (the default), `high`, `xhigh`, or `max`. On Opus 5.5 this thinking is always on and its tokens are billed as output, so low effort is faster and cheaper, while high effort is more thorough for hard tasks.
 
 ```js title="continue.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -164,7 +164,7 @@ import Anthropic from '@anthropic-ai/sdk';
 const client = new Anthropic();
 
 const response = await client.messages.create({
-  model: 'nama-model',
+  model: 'claude-opus-5-5',
   max_tokens: 16000,
   // Do not send temperature, top_p, or top_k: this model rejects them with a 400 error.
   output_config: { effort: 'low' },
@@ -178,15 +178,15 @@ for (const block of response.content) {
 }
 ```
 
-Jalankan dua kali, dan jawabannya bisa berbeda. Kalau programmu butuh hasil yang konsisten, andalkan instruksi yang jelas dan validasi hasilnya, seperti di bab [Output Terstruktur](../../prompting/structured-output/).
+Run it twice, and the answers can differ. If your program needs consistent results, rely on clear instructions and validate the output, as in the chapter [Structured Output](../../prompting/structured-output/).
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Coding agent kadang menambahkan `temperature: 0.7` karena kebiasaan dari contoh lama. Setelah agent menulis kode yang memanggil model, jalankan `git grep -n -E "temperature|top_p|top_k"`. Kalau ada yang ikut dikirim ke `messages.create` untuk `nama-model`, hapus, lalu atur kedalaman jawaban lewat `output_config.effort`.
+<Aside type="tip" title="If an AI agent does the work">
+Coding agents sometimes add `temperature: 0.7` out of habit from old examples. After the agent writes code that calls a model, run `git grep -n -E "temperature|top_p|top_k"`. If any of them is sent to `messages.create` for the model in use, remove it, then set the depth of the answer through `output_config.effort`.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Model memberi skor (logit) ke setiap token, dan softmax mengubahnya jadi peluang.
-- Greedy selalu memilih token teratas, sementara sampling mengundi sesuai peluang, jadi prompt yang sama bisa menghasilkan jawaban berbeda.
-- Temperature, top-k, dan top-p mengubah bentuk undian, dan teks dibangun satu token per langkah dalam sebuah loop.
-- Model contoh menolak request yang membawa salah satu dari ketiga parameter itu; `effort` yang dipakai untuk menukar kedalaman dengan kecepatan dan biaya.
+- The model gives a score (logit) to every token, and softmax turns it into probabilities.
+- Greedy always picks the top token, while sampling draws according to probabilities, so the same prompt can produce different answers.
+- Temperature, top-k, and top-p reshape the draw, and text is built one token per step in a loop.
+- The example model rejects a request that carries any of those three parameters. `effort` is what you use to trade depth against speed and cost.

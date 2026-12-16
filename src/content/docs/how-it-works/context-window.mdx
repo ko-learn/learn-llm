@@ -1,17 +1,17 @@
 ---
-title: Context Window
-description: Apa saja yang memakan ruang di context window, kenapa riwayat percakapan dikirim ulang, dan cara memangkasnya supaya tetap muat.
+title: "Context Window"
+description: "What takes up space in the context window, why the conversation history is sent again, and how to trim it so it still fits."
 sidebar:
   order: 3
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Chatbot yang tadinya lancar tiba-tiba lupa nomor pesanan yang kamu sebut di awal percakapan. Sering kali penyebabnya context window, yaitu batas jumlah token yang bisa dibaca model dalam satu request, dan cara aplikasinya menyiasati batas itu.
+A chatbot that worked fine suddenly forgets the order number you gave at the start of the conversation. Often the cause is the context window, the limit on how many tokens a model can read in one request, and how the application works around that limit.
 
-## Semua masuk hitungan
+## Everything counts
 
-Context window menampung semua yang dikirim dalam satu request: system prompt, definisi tool, riwayat percakapan, dan dokumen yang kamu lampirkan, ditambah output yang sedang ditulis model. Model contoh menerima sampai 1 juta token, dengan output paling banyak 128 ribu token. Kedengarannya lega, sampai kamu menghitung isinya:
+The context window holds everything sent in one request: the system prompt, the tool definitions, the conversation history, and the documents you attach, plus the output the model is writing. The example model accepts up to 1 million tokens, with at most 128 thousand tokens of output. That sounds roomy, until you count what goes in:
 
 ```js
 const contextWindow = 1_000_000;
@@ -45,11 +45,11 @@ total                        776,000
 remaining space: 224,000 tokens
 ```
 
-Masih muat, tapi sepuluh kontrak tambahan sudah cukup untuk melewati batas. Request yang input-nya terlalu panjang langsung ditolak dengan error 400 yang pesannya menyebut `prompt is too long`. Kalau input muat tapi ruang sisanya habis saat model menulis, jawabannya terpotong dengan `stop_reason` bernilai `model_context_window_exceeded`.
+It still fits, but ten more contracts are enough to pass the limit. A request whose input is too long is refused right away with a 400 error whose message mentions `prompt is too long`. If the input fits but the remaining room runs out while the model is writing, the answer is cut off with a `stop_reason` of `model_context_window_exceeded`.
 
-## API nggak menyimpan percakapan
+## The API doesn't store conversations
 
-Secara bawaan, Messages API nggak mengingat apa pun di antara dua panggilan. Aplikasi chat terlihat ingat karena setiap kali kamu membalas, ia mengirim ulang system prompt dan seluruh riwayat, ditambah pesan barumu. Akibatnya input membesar di setiap giliran, dan semuanya ditagih lagi.
+By default, the Messages API remembers nothing between two calls. A chat app looks like it remembers because every time you reply, it sends the system prompt and the whole history again, plus your new message. As a result, the input grows on every turn, and all of it is billed again.
 
 ```js
 const systemPrompt = 500;
@@ -82,11 +82,11 @@ turn 5: input 2180 tokens
 total billed input: 6685 tokens
 ```
 
-Pesan terakhir cuma 35 token, tapi input di giliran kelima sudah 2180 token. Kalau ada dokumen besar di awal percakapan, dokumen itu ikut dibayar di setiap giliran.
+The last message is only 35 tokens, but the input on the fifth turn is already 2180 tokens. If a big document sits at the start of the conversation, that document is paid for on every turn too.
 
-## Memangkas riwayat lama
+## Trimming old history
 
-Cara paling sederhana supaya tetap muat: ambil pesan dari yang terbaru, mundur selama total token-nya masih di bawah anggaran. Program ini memperkirakan token dengan membagi jumlah karakter dengan 4. Itu cuma perkiraan kasar, karena hitungan yang sebenarnya datang dari tokenizer model, misalnya lewat `countTokens` di bab [Token](../token/).
+The simplest way to keep it fitting: take messages from the newest, going backward as long as the total tokens stay under the budget. This program estimates tokens by dividing the number of characters by 4. That is only a rough estimate, because the real count comes from the model's tokenizer, for example through `countTokens` in the chapter [Tokens](../token/).
 
 ```js
 // Rough estimate: about 4 characters per token.
@@ -133,21 +133,21 @@ assistant ~19  The address has been changed. The package is expected to arrive o
 user      ~17  If I am not at the office on Thursday, what happens to the package?
 ```
 
-Pesan asisten yang meminta alamat lengkap sebenarnya masih muat, tapi ikut dibuang karena pesan pertama yang dikirim harus dari `user`. Masalah yang lebih serius: nomor pesanan 88123 hilang, jadi model nggak tahu lagi pesanan mana yang dibahas. Fakta penting seperti itu sebaiknya disimpan di tempat yang nggak ikut dipangkas, misalnya system prompt, atau pesan-pesan lama diganti dengan ringkasan singkat.
+The assistant message asking for the full address would actually still fit, but it is dropped too because the first message sent has to come from the `user`. A more serious problem: the order number 88123 is gone, so the model no longer knows which order is being discussed. An important fact like that should be kept somewhere that isn't trimmed, for example the system prompt, or old messages should be replaced with a short summary.
 
-## Panjang ada harganya
+## Length has a price
 
-Dengan harga input Opus 5.5 $4 per sejuta token, sepuluh pertanyaan tentang dokumen 600 ribu token berarti 6 juta token input, sekitar $24, belum termasuk output. Kalau dokumen yang sama dipakai berulang kali, [prompt caching](../../quality/cost-security/) bisa memangkas biaya itu. Input panjang juga lebih lambat, karena model harus membaca semuanya sebelum token pertama jawaban muncul.
+At the Opus 5.5 input price of $4 per million tokens, ten questions about a 600 thousand token document mean 6 million input tokens, about $24, not counting output. If the same document is used many times, [prompt caching](../../quality/cost-security/) can cut that cost. Long input is also slower, because the model has to read all of it before the first token of the answer appears.
 
-Ada juga soal mutu. Untuk input panjang, taruh dokumen di bagian atas dan instruksi atau pertanyaanmu di bagian akhir, dan tulis instruksi penting dengan jelas. Instruksi yang terselip di tengah dokumen panjang lebih gampang terlewat. Kalau percakapan memang harus panjang, API model punya fitur compaction (masih beta) yang meringkas konteks lama di sisi server.
+Quality matters too. For long input, put the documents at the top and your instructions or question at the end, and write the important instructions clearly. An instruction tucked into the middle of a long document is easier to miss. If a conversation really has to be long, the model API has a compaction feature (still beta) that summarizes old context on the server side.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Saat agent membuat fitur chat, buka baris yang menyusun array `messages` sebelum `messages.create` dan pastikan ada pemangkasan berdasarkan anggaran token. Cek juga bahwa pesan pertama hasil pangkasan selalu ber-`role` `user`, dan fakta penting seperti nomor pesanan disimpan di system prompt, jangan cuma di pesan lama.
+<Aside type="tip" title="If an AI agent does the work">
+When an agent builds a chat feature, open the line that builds the `messages` array before `messages.create` and make sure there is trimming based on a token budget. Also check that the first message after trimming always has the `role` `user`, and that important facts like an order number are kept in the system prompt, not only in old messages.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Context window menampung system prompt, definisi tool, riwayat, dokumen, dan output. Model contoh menerima sampai 1 juta token.
-- Messages API secara bawaan nggak menyimpan percakapan, jadi riwayat dikirim dan ditagih ulang di setiap giliran.
-- Pangkas riwayat mulai dari pesan terlama, pastikan pesan pertama dari `user`, dan simpan fakta penting di tempat yang nggak ikut terbuang.
-- Input panjang lebih mahal dan lebih lambat. Taruh dokumen di atas, dan instruksi yang jelas di akhir.
+- The context window holds the system prompt, tool definitions, history, documents, and output. The example model accepts up to 1 million tokens.
+- By default the Messages API doesn't store conversations, so the history is sent and billed again on every turn.
+- Trim history starting from the oldest message, make sure the first message is from the `user`, and keep important facts somewhere they won't be thrown away.
+- Long input is more expensive and slower. Put documents at the top and clear instructions at the end.

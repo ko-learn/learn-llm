@@ -1,24 +1,24 @@
 ---
-title: Persiapan
-description: Menyiapkan Node.js dan folder latihan, lalu login ke API model atau memasang API key tanpa menaruhnya di kode dan Git.
+title: "Setup"
+description: "Set up Node.js and a practice folder, then log in to the model API or install an API key without putting it in code or Git."
 sidebar:
   order: 2
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Sebagian besar contoh di situs ini cuma butuh Node.js dan satu folder kosong. Akses ke API model baru dipakai saat kamu memanggil model sungguhan.
+Most examples on this site only need Node.js and one empty folder. Access to the model API is only used when you call a real model.
 
-## Node.js dan folder latihan
+## Node.js and a practice folder
 
-Pasang Node.js versi 22 atau yang lebih baru dari [nodejs.org](https://nodejs.org), lalu buat folder khusus buat latihan.
+Install Node.js version 22 or newer from [nodejs.org](https://nodejs.org), then make a folder just for practice.
 
 ```bash
 mkdir practice-llm
 cd practice-llm
 ```
 
-Simpan contoh dengan ekstensi `.mjs`, supaya Node selalu membacanya sebagai ES module dan `import` langsung jalan. File pertama ini mengecek versi Node:
+Save the examples with the extension `.mjs`, so Node always reads them as ES modules and `import` works right away. This first file checks the Node version:
 
 ```js title="check.mjs"
 const major = Number(process.versions.node.split('.')[0]);
@@ -34,11 +34,11 @@ node check.mjs
 Node.js v24.18.0: ok
 ```
 
-Angka versi di komputermu mungkin beda. Yang penting kata `oke` di ujungnya.
+The version number on your computer may differ. What matters is the word `ok` at the end.
 
-## Login ke API model
+## Logging in to the model API
 
-Untuk memanggil model dari kode, pasang SDK resminya. Perintah `npm pkg set type=module` membuat file `.js` di folder ini ikut dibaca sebagai ES module, karena contoh API di bab-bab selanjutnya bernama seperti `ask.js`.
+To call a model from code, install its official SDK. The command `npm pkg set type=module` makes `.js` files in this folder be read as ES modules too, because the API examples in later chapters have names like `ask.js`.
 
 ```bash title="Terminal"
 npm init -y
@@ -46,16 +46,16 @@ npm pkg set type=module
 npm install @anthropic-ai/sdk
 ```
 
-Cara login paling praktis di komputermu sendiri lewat CLI `ant` buatan Anthropic. Di macOS, pasang dengan `brew install anthropics/tap/ant`; cara untuk sistem lain ada di dokumentasi CLI-nya.
+The most practical way to log in on your own computer is through the `ant` CLI made by Anthropic. On macOS, install it with `brew install anthropics/tap/ant`. Instructions for other systems are in the CLI documentation.
 
 ```bash title="Terminal"
 ant auth login
 ant auth status
 ```
 
-`ant auth login` membuka browser. Di sana kamu masuk ke akun Console, yang terpisah dari akun aplikasi chat, lalu memilih organisasi dan workspace. Kamu nggak perlu menyimpan API key, karena `new Anthropic()` otomatis memakai login ini. Login-nya kedaluwarsa setelah beberapa minggu; kalau request mulai ditolak karena autentikasi, login lagi.
+`ant auth login` opens a browser. There you sign in to your Console account, which is separate from your chat app account, then choose an organization and a workspace. You don't need to store an API key, because `new Anthropic()` automatically uses this login. The login expires after a few weeks. If requests start being refused because of authentication, log in again.
 
-Pilihan kedua, API key. Buat key di Console, lalu simpan di environment variable `ANTHROPIC_API_KEY`, yang dibaca SDK otomatis. Perintah di bawah cuma berlaku untuk jendela terminal yang sedang terbuka.
+The second option is an API key. Create a key in the Console, then keep it in the environment variable `ANTHROPIC_API_KEY`, which the SDK reads automatically. The command below only applies to the terminal window that is open right now.
 
 ```bash title="macOS and Linux"
 export ANTHROPIC_API_KEY="sk-ant-..."
@@ -66,12 +66,12 @@ $env:ANTHROPIC_API_KEY = "sk-ant-..."
 ```
 
 <Aside type="caution">
-Kalau `ANTHROPIC_API_KEY` terisi, SDK dan `ant` memakainya lebih dulu daripada login dari `ant auth login`. Key lama yang tertinggal di terminal bisa bikin request gagal dengan error 401 walaupun login-mu masih berlaku. `ant auth status` menunjukkan kredensial mana yang sedang dipakai.
+If `ANTHROPIC_API_KEY` is set, the SDK and `ant` use it before the login from `ant auth login`. An old key left in the terminal can make requests fail with a 401 error even though your login is still valid. `ant auth status` shows which credentials are in use.
 </Aside>
 
-## Simpan key di .env
+## Keep the key in .env
 
-Key yang ditulis di kode gampang bocor lewat commit dan push ke GitHub. Taruh di file `.env`, lalu daftarkan file itu di `.gitignore`.
+A key written in code easily leaks through a commit and a push to GitHub. Put it in a `.env` file, then list that file in `.gitignore`.
 
 ```dotenv title=".env"
 ANTHROPIC_API_KEY=sk-ant-fill-in-your-key
@@ -82,7 +82,7 @@ ANTHROPIC_API_KEY=sk-ant-fill-in-your-key
 node_modules/
 ```
 
-Sekarang `check.mjs` sekalian mengecek key. Isinya sengaja nggak dicetak, cuma ada atau nggaknya:
+Now `check.mjs` also checks the key. It deliberately doesn't print the contents, only whether it is there:
 
 ```js title="check.mjs"
 const major = Number(process.versions.node.split('.')[0]);
@@ -102,9 +102,9 @@ Node.js v24.18.0: ok
 ANTHROPIC_API_KEY: is set
 ```
 
-Flag `--env-file=.env` memuat isi `.env` ke `process.env` sebelum program jalan, jadi SDK menemukan key-nya tanpa kamu menulisnya di kode. Variabel yang sudah diset di terminal tetap menang atas isi file. Pengguna `ant auth login` tanpa `.env` akan melihat `is not set`, dan itu wajar.
+The flag `--env-file=.env` loads the contents of `.env` into `process.env` before the program runs, so the SDK finds the key without you writing it in code. A variable that is already set in the terminal still wins over the file. Someone who uses `ant auth login` and has no `.env` will see `is not set`, and that is normal.
 
-Sebelum commit pertama, pastikan Git benar-benar mengabaikan `.env`:
+Before the first commit, make sure Git really ignores `.env`:
 
 ```bash
 git init -q
@@ -118,21 +118,21 @@ git status --short
 ?? check.mjs
 ```
 
-Baris pertama menunjuk aturan `.gitignore` yang menangkap `.env`, dan file itu nggak muncul di daftar file baru.
+The first line points to the `.gitignore` rule that catches `.env`, and the file doesn't appear in the list of new files.
 
-## Biaya dan batas pengeluaran
+## Cost and spending limits
 
-Pemakaian API dibayar per token dari kredit di Console, terpisah dari langganan aplikasi chat, dan harga antarmodel bisa beda jauh. Per Desember 2026, model contoh dihargai $4 per sejuta token input dan $20 per sejuta token output, sementara model kecilnya cuma $0.10 dan $0.50 untuk prompt sampai 100 ribu token. Program yang terjebak loop atau mengirim dokumen besar berulang-ulang bisa menguras saldo dengan cepat.
+API use is paid per token from credit in the Console, separate from a chat app subscription, and prices between models can differ a lot. As of December 2026, the example model costs $4 per million input tokens and $20 per million output tokens, while its small model costs only $0.10 and $0.50 for prompts up to 100 thousand tokens. A program stuck in a loop, or one that sends a big document over and over, can drain your balance quickly.
 
-Pasang batas pengeluaran (spend limit) di Console sebelum bereksperimen, misalnya untuk workspace latihan. Begitu batasnya tercapai, request berikutnya ditolak, jadi bug di kodemu nggak sempat berubah jadi tagihan besar.
+Set a spend limit in the Console before experimenting, for example on a practice workspace. Once the limit is reached, the next requests are refused, so a bug in your code never gets the chance to turn into a big bill.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Saat coding agent menyiapkan proyek yang memanggil API, jalankan `git check-ignore -v .env` dan pastikan hasilnya menyebut baris di `.gitignore`. Jalankan juga `git grep -n --untracked "sk-ant-"`, yang nggak boleh menemukan apa pun. Terakhir, cari baris `new Anthropic(` dan pastikan nggak ada `apiKey` berisi teks key di dalamnya.
+<Aside type="tip" title="If an AI agent does the work">
+When a coding agent sets up a project that calls the API, run `git check-ignore -v .env` and make sure the result names a line in `.gitignore`. Also run `git grep -n --untracked "sk-ant-"`, which must find nothing. Finally, look for the line `new Anthropic(` and make sure there is no `apiKey` holding the text of a key in it.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Contoh di situs ini butuh Node.js 22 atau lebih baru, dan file `.mjs` langsung dibaca sebagai ES module.
-- Untuk API, pasang `@anthropic-ai/sdk`, lalu login dengan `ant auth login`, atau pakai `ANTHROPIC_API_KEY` kalau kamu butuh key.
-- Key disimpan di `.env` yang tercantum di `.gitignore` dan dimuat lewat `node --env-file=.env`, jangan pernah ditulis di kode.
-- Pasang spend limit di Console sebelum mulai bereksperimen.
+- The examples on this site need Node.js 22 or newer, and `.mjs` files are read as ES modules right away.
+- For the API, install `@anthropic-ai/sdk`, then log in with `ant auth login`, or use `ANTHROPIC_API_KEY` if you need a key.
+- Keep the key in `.env`, which is listed in `.gitignore` and loaded through `node --env-file=.env`. Never write it in code.
+- Set a spend limit in the Console before you start experimenting.

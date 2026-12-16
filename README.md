@@ -22,12 +22,12 @@ The lessons are located in `src/content/docs/`, with one folder per section:
 
 | Folder | Topics |
 |---|---|
-| `getting-started/` | Introduction, setup |
-| `how-it-works/` | Tokens, next-token prediction, context windows, embeddings |
-| `prompting/` | Prompt basics, structured output, hallucinations |
-| `building/` | Calling the API, streaming, retrieval-augmented generation |
-| `agent/` | Tool calling, agent loops, MCP, coding agents |
-| `quality/` | Evaluations, cost and security |
+| `getting-started/` | Introduction to LLMs, Setup |
+| `how-it-works/` | Tokens, Choosing the Next Token, Context Window, Embeddings |
+| `prompting/` | Prompt Writing Basics, Structured Output, Hallucination, Few-shot: Teaching by Example |
+| `building/` | Calling the API, Streaming, RAG, Chunking Documents for RAG |
+| `agent/` | Tool Calling, Agent Loop, MCP, Working with a Coding Agent |
+| `quality/` | Evals, Cost and Security |
 
 The order of chapters in the sidebar is controlled by `sidebar.order` in each file's frontmatter.
 

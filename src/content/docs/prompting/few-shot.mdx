@@ -1,80 +1,80 @@
 ---
-title: Few-shot, Mengajar dengan Contoh
-description: Memberi beberapa contoh masukan dan keluaran di dalam prompt supaya model meniru format dan gaya yang kamu mau, dan cara memilih contoh yang mewakili kasus nyata.
+title: "Few-shot: Teaching by Example"
+description: "Put a few example inputs and outputs in the prompt so the model copies the format and style you want, and learn how to pick examples that represent real cases."
 sidebar:
   order: 4
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Menjelaskan format yang kamu mau dengan kata-kata sering kurang tepat. Satu atau dua contoh sering lebih jelas daripada satu paragraf penjelasan. Memberi contoh di dalam prompt disebut few-shot, dan itu salah satu teknik prompting yang paling murah dan efektif.
+Describing the format you want in words is often not precise enough. One or two examples are often clearer than a paragraph of explanation. Giving examples inside the prompt is called few-shot, and it is one of the cheapest and most effective prompting techniques.
 
-## Zero-shot dan few-shot
+## Zero-shot and few-shot
 
-Prompt zero-shot hanya berisi instruksi: "Klasifikasikan sentimen ulasan ini". Model menebak format jawabannya sendiri, jadi bisa berupa kalimat panjang, satu kata, atau penjelasan. Prompt few-shot menambahkan beberapa pasangan contoh, sehingga model melihat bentuk jawaban yang diharapkan.
+A zero-shot prompt only holds an instruction: "Classify the sentiment of this review". The model guesses the format of its answer by itself, so it can be a long sentence, one word, or an explanation. A few-shot prompt adds a few example pairs, so the model sees the shape of the answer you expect.
 
-## Menyusun prompt few-shot
+## Building a few-shot prompt
 
-Berikut cara merakit prompt dari daftar contoh. Ini murni penyusunan teks, jadi bisa dicoba tanpa kunci API.
+Here is how to assemble a prompt from a list of examples. It is pure text assembly, so you can try it without an API key.
 
 ```js
 const examples = [
-  { review: 'Pengirimannya cepat dan kopinya enak', label: 'positif' },
-  { review: 'Kemasan rusak dan lama sampai', label: 'negatif' },
-  { review: 'Harganya standar, rasa biasa saja', label: 'netral' },
+  { review: 'Fast delivery and the coffee tastes great', label: 'positive' },
+  { review: 'Damaged packaging and it took long to arrive', label: 'negative' },
+  { review: 'Standard price, average taste', label: 'neutral' },
 ];
 
 function buildPrompt(review) {
   const shots = examples
-    .map((e) => `Ulasan: ${e.review}\nSentimen: ${e.label}`)
+    .map((e) => `Review: ${e.review}\nSentiment: ${e.label}`)
     .join('\n\n');
-  return `Klasifikasikan sentimen ulasan. Jawab hanya dengan satu kata.\n\n${shots}\n\nUlasan: ${review}\nSentimen:`;
+  return `Classify the sentiment of the review. Answer with one word only.\n\n${shots}\n\nReview: ${review}\nSentiment:`;
 }
 
-console.log(buildPrompt('Barang sesuai deskripsi, mantap'));
+console.log(buildPrompt('Item as described, great'));
 ```
 
 ```text
-Klasifikasikan sentimen ulasan. Jawab hanya dengan satu kata.
+Classify the sentiment of the review. Answer with one word only.
 
-Ulasan: Pengirimannya cepat dan kopinya enak
-Sentimen: positif
+Review: Fast delivery and the coffee tastes great
+Sentiment: positive
 
-Ulasan: Kemasan rusak dan lama sampai
-Sentimen: negatif
+Review: Damaged packaging and it took long to arrive
+Sentiment: negative
 
-Ulasan: Harganya standar, rasa biasa saja
-Sentimen: netral
+Review: Standard price, average taste
+Sentiment: neutral
 
-Ulasan: Barang sesuai deskripsi, mantap
-Sentimen:
+Review: Item as described, great
+Sentiment:
 ```
 
-Prompt berakhir dengan `Sentimen:` tanpa isi, sehingga model secara alami melanjutkan dengan satu kata, mengikuti pola contoh. Instruksi "jawab hanya dengan satu kata" dan contoh saling menguatkan.
+The prompt ends with an empty `Sentiment:`, so the model naturally continues with one word, following the pattern of the examples. The instruction "answer with one word only" and the examples back each other up.
 
-## Memilih contoh yang baik
+## Choosing good examples
 
-Kualitas contoh menentukan hasil. Beberapa pedoman. Cakup semua kelas jawaban yang mungkin, termasuk yang sulit seperti netral. Pakai contoh yang mirip kasus nyata, bukan contoh buatan yang terlalu rapi. Jaga format identik di semua contoh, karena model meniru sampai ke tanda baca. Dan seimbangkan: kalau tiga dari empat contoh berlabel positif, model condong menebak positif.
+The quality of the examples decides the result. A few guidelines. Cover every possible answer class, including hard ones like neutral. Use examples that look like real cases, not made-up ones that are too tidy. Keep the format identical across all examples, because the model copies down to the punctuation. And keep a balance: if three of four examples are labeled positive, the model leans toward guessing positive.
 
-## Urutan dan jumlah
+## Order and number
 
-Urutan contoh bisa memengaruhi hasil, dengan contoh terakhir cenderung paling berpengaruh. Acak urutan atau pastikan contoh terakhir bukan kelas yang kebetulan dominan. Dua sampai lima contoh biasanya cukup. Lebih banyak menghabiskan token dan jarang menambah banyak, jadi ukur sebelum menambah.
+The order of the examples can affect the result, with the last example tending to have the most influence. Shuffle the order or make sure the last example isn't the class that happens to dominate. Two to five examples are usually enough. More of them use up tokens and rarely add much, so measure before adding.
 
-## Menguji dengan evaluasi
+## Testing with evaluation
 
-Jangan menilai prompt dari satu dua percobaan. Siapkan sekumpulan input beserta jawaban yang benar, jalankan prompt pada semuanya, dan hitung persentase benar. Membandingkan dua versi prompt pada kumpulan yang sama menunjukkan mana yang memang lebih baik, bukan hanya terasa lebih baik.
+Don't judge a prompt from one or two tries. Prepare a set of inputs with the right answers, run the prompt on all of them, and count the percentage correct. Comparing two versions of a prompt on the same set shows which one is really better, not just which one feels better.
 
-## Batasnya
+## The limits
 
-Few-shot nggak menyelesaikan segalanya. Untuk tugas yang butuh penalaran berlapis atau pengetahuan baru, contoh saja nggak cukup. Dan contoh yang buruk lebih berbahaya daripada nggak ada contoh, karena model dengan setia meniru kesalahannya.
+Few-shot doesn't solve everything. For tasks that need layered reasoning or new knowledge, examples alone aren't enough. And a bad example is more dangerous than no example, because the model faithfully copies its mistakes.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Periksa contoh dalam prompt buatan agent: apakah label seimbang, apakah format konsisten, dan apakah ada contoh untuk kasus sulit. Minta ia menjalankan prompt pada kumpulan uji kecil dan melaporkan akurasinya.
+<Aside type="tip" title="If an AI agent does the work">
+Check the examples in a prompt an agent wrote: are the labels balanced, is the format consistent, and is there an example for the hard cases. Ask it to run the prompt on a small test set and report the accuracy.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Few-shot memberi beberapa pasangan masukan dan keluaran supaya model meniru format dan gaya.
-- Pilih contoh yang mewakili semua kelas, mirip kasus nyata, dan berformat identik.
-- Urutan dan keseimbangan contoh memengaruhi hasil, jadi periksa keduanya.
-- Nilai prompt dengan kumpulan uji, bukan satu dua percobaan.
+- Few-shot gives a few input and output pairs so the model copies the format and style.
+- Pick examples that cover every class, look like real cases, and have an identical format.
+- The order and balance of the examples affect the result, so check both.
+- Judge a prompt with a test set, not one or two tries.

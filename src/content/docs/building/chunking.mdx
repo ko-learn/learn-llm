@@ -1,21 +1,21 @@
 ---
-title: Memotong Dokumen untuk RAG
-description: Memecah dokumen panjang menjadi potongan yang tepat sebelum dibuat embedding, memilih ukuran dan tumpang tindih, dan menjaga potongan tetap bermakna dengan batas paragraf.
+title: "Chunking Documents for RAG"
+description: "Split long documents into the right pieces before making embeddings, choose a size and overlap, and keep pieces meaningful by cutting at paragraph boundaries."
 sidebar:
   order: 4
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Dalam RAG, dokumen dipecah menjadi potongan, tiap potongan diubah menjadi embedding, lalu yang paling relevan dengan pertanyaan diambil. Cara memotong terdengar remeh, tapi sering jadi penentu kualitas seluruh sistem.
+In RAG, documents are split into pieces, each piece is turned into an embedding, and the ones most relevant to the question are fetched. How you cut sounds like a small detail, but it often decides the quality of the whole system.
 
-## Kenapa perlu dipotong
+## Why cut at all
 
-Model punya batas konteks, dan memasukkan seluruh dokumen untuk tiap pertanyaan mahal dan memuat banyak hal yang nggak relevan. Embedding juga bekerja paling baik pada potongan teks yang fokus pada satu topik. Dokumen sepuluh halaman dalam satu embedding hanya menghasilkan makna yang kabur.
+A model has a context limit, and putting a whole document in for every question is expensive and carries a lot that isn't relevant. Embeddings also work best on pieces of text that focus on one topic. A ten-page document in one embedding only gives a blurry meaning.
 
-## Potongan tetap dengan tumpang tindih
+## Fixed pieces with overlap
 
-Cara paling sederhana memotong menurut jumlah karakter, dengan sedikit tumpang tindih supaya kalimat yang terbelah di batas tetap muncul utuh di salah satu potongan.
+The simplest way is to cut by number of characters, with a little overlap so a sentence that is split at the boundary still appears whole in one of the pieces.
 
 ```js
 function chunkFixed(text, size, overlap) {
@@ -27,23 +27,23 @@ function chunkFixed(text, size, overlap) {
   return chunks;
 }
 
-const text = 'Pengembalian dana diproses dalam 7 hari kerja. Pengiriman memakan 2 sampai 4 hari.';
+const text = 'Refunds are processed within 7 business days. Shipping takes 2 to 4 days.';
 for (const c of chunkFixed(text, 40, 10)) console.log(JSON.stringify(c));
 ```
 
 ```text
-"Pengembalian dana diproses dalam 7 hari "
-"am 7 hari kerja. Pengiriman memakan 2 sa"
-"makan 2 sampai 4 hari."
+"Refunds are processed within 7 business "
+" business days. Shipping takes 2 to 4 da"
+" 2 to 4 days."
 ```
 
-Kalimat pertama terpotong di tengah, dan tumpang tindih sepuluh karakter menyisakan sedikit konteks di potongan berikutnya. Pemotongan buta seperti ini cepat, tapi potongan yang berakhir di tengah kata atau kalimat menurunkan kualitas pencarian.
+The first sentence is cut in the middle, and the ten-character overlap leaves a little context in the next piece. Blind cutting like this is fast, but pieces that end in the middle of a word or sentence lower the quality of search.
 
-## Potong menurut struktur
+## Cut by structure
 
-Cara yang lebih baik menghormati struktur dokumen: pecah di batas paragraf atau judul, lalu gabungkan sampai mendekati ukuran target.
+A better way respects the structure of the document: split at paragraph or heading boundaries, then merge until the size is close to the target.
 
-![Alur memotong dokumen](../../../assets/diagrams/chunk-flow.svg)
+![Flow of chunking a document](../../../assets/diagrams/chunk-flow.svg)
 
 ```js
 function chunkByParagraph(text, maxChars) {
@@ -63,37 +63,37 @@ function chunkByParagraph(text, maxChars) {
 }
 
 const doc = [
-  'Pengembalian dana diproses dalam 7 hari kerja.',
-  'Dana kembali ke metode pembayaran asal.',
-  'Pengiriman reguler memakan 2 sampai 4 hari.',
-  'Pengiriman kilat tiba di hari yang sama.',
+  'Refunds take 7 business days.',
+  'Money goes back to the original payment method.',
+  'Regular shipping takes 2 to 4 days.',
+  'Express shipping arrives the same day.',
 ].join('\n\n');
 
 for (const c of chunkByParagraph(doc, 90)) console.log(JSON.stringify(c));
 ```
 
 ```text
-"Pengembalian dana diproses dalam 7 hari kerja.\n\nDana kembali ke metode pembayaran asal."
-"Pengiriman reguler memakan 2 sampai 4 hari.\n\nPengiriman kilat tiba di hari yang sama."
+"Refunds take 7 business days.\n\nMoney goes back to the original payment method."
+"Regular shipping takes 2 to 4 days.\n\nExpress shipping arrives the same day."
 ```
 
-Dua topik terpisah rapi: pengembalian dana dalam satu potongan, pengiriman di potongan lain. Setiap potongan membahas satu hal, sehingga embedding-nya lebih tajam dan hasil pencarian lebih tepat.
+The two topics separate cleanly: refunds in one piece, shipping in another. Every piece covers one thing, so its embedding is sharper and the search results are more accurate.
 
-## Menentukan ukuran
+## Choosing a size
 
-Nggak ada ukuran yang benar untuk semua. Potongan kecil, sekitar beberapa kalimat, memberi pencarian yang presisi tapi kehilangan konteks. Potongan besar menyimpan konteks tapi mencampur topik. Titik awal yang umum ialah beberapa ratus token dengan tumpang tindih sepuluh sampai dua puluh persen, lalu sesuaikan dengan hasil evaluasi pada pertanyaan nyata.
+There is no size that is right for everything. Small pieces, a few sentences, give precise search but lose context. Large pieces keep context but mix topics. A common starting point is a few hundred tokens with ten to twenty percent overlap, then adjust based on evaluation with real questions.
 
-## Simpan metadata
+## Keep metadata
 
-Sertakan sumber, judul bagian, dan posisi bersama tiap potongan. Metadata itu memungkinkan jawaban menyebut asalnya, dan membantu menyaring pencarian, misalnya hanya dokumen versi terbaru.
+Keep the source, the section title, and the position with each piece. That metadata lets an answer name where it came from, and helps filter searches, for example only the latest version of a document.
 
-<Aside type="tip" title="Kalau dikerjakan AI agent">
-Minta agent mencetak beberapa potongan hasil pemotongan dan membacanya sendiri. Potongan yang berakhir di tengah kalimat atau mencampur dua topik ialah tanda pemotongan perlu diperbaiki sebelum menyentuh bagian lain dari RAG.
+<Aside type="tip" title="If an AI agent does the work">
+Ask the agent to print a few of the pieces and read them itself. A piece that ends mid-sentence or mixes two topics is a sign the chunking needs fixing before touching any other part of the RAG.
 </Aside>
 
-## Ringkasan
+## Summary
 
-- Memotong dokumen membuat embedding fokus dan menghemat konteks.
-- Potongan tetap dengan tumpang tindih sederhana tapi sering memotong di tengah kalimat.
-- Memotong menurut paragraf atau judul menjaga satu topik per potongan.
-- Mulai dari beberapa ratus token, simpan metadata, dan sesuaikan dengan evaluasi.
+- Cutting documents makes embeddings focused and saves context.
+- Fixed pieces with overlap are simple but often cut mid-sentence.
+- Cutting by paragraph or heading keeps one topic per piece.
+- Start from a few hundred tokens, keep metadata, and adjust with evaluation.
