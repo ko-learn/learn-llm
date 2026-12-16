@@ -1,0 +1,97 @@
+---
+title: Memotong Dokumen untuk RAG
+description: Memecah dokumen panjang menjadi potongan yang tepat sebelum dibuat embedding, memilih ukuran dan tumpang tindih, dan menjaga potongan tetap bermakna dengan batas paragraf.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Dalam RAG, dokumen dipecah menjadi potongan, tiap potongan diubah menjadi embedding, lalu yang paling relevan dengan pertanyaan diambil. Cara memotong terdengar remeh, tapi sering jadi penentu kualitas seluruh sistem.
+
+## Kenapa perlu dipotong
+
+Model punya batas konteks, dan memasukkan seluruh dokumen untuk tiap pertanyaan mahal dan memuat banyak hal yang nggak relevan. Embedding juga bekerja paling baik pada potongan teks yang fokus pada satu topik. Dokumen sepuluh halaman dalam satu embedding hanya menghasilkan makna yang kabur.
+
+## Potongan tetap dengan tumpang tindih
+
+Cara paling sederhana memotong menurut jumlah karakter, dengan sedikit tumpang tindih supaya kalimat yang terbelah di batas tetap muncul utuh di salah satu potongan.
+
+```js
+function chunkFixed(text, size, overlap) {
+  const chunks = [];
+  for (let start = 0; start < text.length; start += size - overlap) {
+    chunks.push(text.slice(start, start + size));
+    if (start + size >= text.length) break;
+  }
+  return chunks;
+}
+
+const text = 'Pengembalian dana diproses dalam 7 hari kerja. Pengiriman memakan 2 sampai 4 hari.';
+for (const c of chunkFixed(text, 40, 10)) console.log(JSON.stringify(c));
+```
+
+```text
+"Pengembalian dana diproses dalam 7 hari "
+"am 7 hari kerja. Pengiriman memakan 2 sa"
+"makan 2 sampai 4 hari."
+```
+
+Kalimat pertama terpotong di tengah, dan tumpang tindih sepuluh karakter menyisakan sedikit konteks di potongan berikutnya. Pemotongan buta seperti ini cepat, tapi potongan yang berakhir di tengah kata atau kalimat menurunkan kualitas pencarian.
+
+## Potong menurut struktur
+
+Cara yang lebih baik menghormati struktur dokumen: pecah di batas paragraf atau judul, lalu gabungkan sampai mendekati ukuran target.
+
+```js
+function chunkByParagraph(text, maxChars) {
+  const paragraphs = text.split('\n\n');
+  const chunks = [];
+  let current = '';
+  for (const p of paragraphs) {
+    if (current && (current + '\n\n' + p).length > maxChars) {
+      chunks.push(current);
+      current = p;
+    } else {
+      current = current ? current + '\n\n' + p : p;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+const doc = [
+  'Pengembalian dana diproses dalam 7 hari kerja.',
+  'Dana kembali ke metode pembayaran asal.',
+  'Pengiriman reguler memakan 2 sampai 4 hari.',
+  'Pengiriman kilat tiba di hari yang sama.',
+].join('\n\n');
+
+for (const c of chunkByParagraph(doc, 90)) console.log(JSON.stringify(c));
+```
+
+```text
+"Pengembalian dana diproses dalam 7 hari kerja.\n\nDana kembali ke metode pembayaran asal."
+"Pengiriman reguler memakan 2 sampai 4 hari.\n\nPengiriman kilat tiba di hari yang sama."
+```
+
+Dua topik terpisah rapi: pengembalian dana dalam satu potongan, pengiriman di potongan lain. Setiap potongan membahas satu hal, sehingga embedding-nya lebih tajam dan hasil pencarian lebih tepat.
+
+## Menentukan ukuran
+
+Nggak ada ukuran yang benar untuk semua. Potongan kecil, sekitar beberapa kalimat, memberi pencarian yang presisi tapi kehilangan konteks. Potongan besar menyimpan konteks tapi mencampur topik. Titik awal yang umum ialah beberapa ratus token dengan tumpang tindih sepuluh sampai dua puluh persen, lalu sesuaikan dengan hasil evaluasi pada pertanyaan nyata.
+
+## Simpan metadata
+
+Sertakan sumber, judul bagian, dan posisi bersama tiap potongan. Metadata itu memungkinkan jawaban menyebut asalnya, dan membantu menyaring pencarian, misalnya hanya dokumen versi terbaru.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Minta agent mencetak beberapa potongan hasil pemotongan dan membacanya sendiri. Potongan yang berakhir di tengah kalimat atau mencampur dua topik ialah tanda pemotongan perlu diperbaiki sebelum menyentuh bagian lain dari RAG.
+</Aside>
+
+## Ringkasan
+
+- Memotong dokumen membuat embedding fokus dan menghemat konteks.
+- Potongan tetap dengan tumpang tindih sederhana tapi sering memotong di tengah kalimat.
+- Memotong menurut paragraf atau judul menjaga satu topik per potongan.
+- Mulai dari beberapa ratus token, simpan metadata, dan sesuaikan dengan evaluasi.

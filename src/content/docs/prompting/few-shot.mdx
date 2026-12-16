@@ -1,0 +1,80 @@
+---
+title: Few-shot, Mengajar dengan Contoh
+description: Memberi beberapa contoh masukan dan keluaran di dalam prompt supaya model meniru format dan gaya yang kamu mau, dan cara memilih contoh yang mewakili kasus nyata.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Menjelaskan format yang kamu mau dengan kata-kata sering kurang tepat. Satu atau dua contoh sering lebih jelas daripada satu paragraf penjelasan. Memberi contoh di dalam prompt disebut few-shot, dan itu salah satu teknik prompting yang paling murah dan efektif.
+
+## Zero-shot dan few-shot
+
+Prompt zero-shot hanya berisi instruksi: "Klasifikasikan sentimen ulasan ini". Model menebak format jawabannya sendiri, jadi bisa berupa kalimat panjang, satu kata, atau penjelasan. Prompt few-shot menambahkan beberapa pasangan contoh, sehingga model melihat bentuk jawaban yang diharapkan.
+
+## Menyusun prompt few-shot
+
+Berikut cara merakit prompt dari daftar contoh. Ini murni penyusunan teks, jadi bisa dicoba tanpa kunci API.
+
+```js
+const examples = [
+  { review: 'Pengirimannya cepat dan kopinya enak', label: 'positif' },
+  { review: 'Kemasan rusak dan lama sampai', label: 'negatif' },
+  { review: 'Harganya standar, rasa biasa saja', label: 'netral' },
+];
+
+function buildPrompt(review) {
+  const shots = examples
+    .map((e) => `Ulasan: ${e.review}\nSentimen: ${e.label}`)
+    .join('\n\n');
+  return `Klasifikasikan sentimen ulasan. Jawab hanya dengan satu kata.\n\n${shots}\n\nUlasan: ${review}\nSentimen:`;
+}
+
+console.log(buildPrompt('Barang sesuai deskripsi, mantap'));
+```
+
+```text
+Klasifikasikan sentimen ulasan. Jawab hanya dengan satu kata.
+
+Ulasan: Pengirimannya cepat dan kopinya enak
+Sentimen: positif
+
+Ulasan: Kemasan rusak dan lama sampai
+Sentimen: negatif
+
+Ulasan: Harganya standar, rasa biasa saja
+Sentimen: netral
+
+Ulasan: Barang sesuai deskripsi, mantap
+Sentimen:
+```
+
+Prompt berakhir dengan `Sentimen:` tanpa isi, sehingga model secara alami melanjutkan dengan satu kata, mengikuti pola contoh. Instruksi "jawab hanya dengan satu kata" dan contoh saling menguatkan.
+
+## Memilih contoh yang baik
+
+Kualitas contoh menentukan hasil. Beberapa pedoman. Cakup semua kelas jawaban yang mungkin, termasuk yang sulit seperti netral. Pakai contoh yang mirip kasus nyata, bukan contoh buatan yang terlalu rapi. Jaga format identik di semua contoh, karena model meniru sampai ke tanda baca. Dan seimbangkan: kalau tiga dari empat contoh berlabel positif, model condong menebak positif.
+
+## Urutan dan jumlah
+
+Urutan contoh bisa memengaruhi hasil, dengan contoh terakhir cenderung paling berpengaruh. Acak urutan atau pastikan contoh terakhir bukan kelas yang kebetulan dominan. Dua sampai lima contoh biasanya cukup. Lebih banyak menghabiskan token dan jarang menambah banyak, jadi ukur sebelum menambah.
+
+## Menguji dengan evaluasi
+
+Jangan menilai prompt dari satu dua percobaan. Siapkan sekumpulan input beserta jawaban yang benar, jalankan prompt pada semuanya, dan hitung persentase benar. Membandingkan dua versi prompt pada kumpulan yang sama menunjukkan mana yang memang lebih baik, bukan hanya terasa lebih baik.
+
+## Batasnya
+
+Few-shot nggak menyelesaikan segalanya. Untuk tugas yang butuh penalaran berlapis atau pengetahuan baru, contoh saja nggak cukup. Dan contoh yang buruk lebih berbahaya daripada nggak ada contoh, karena model dengan setia meniru kesalahannya.
+
+<Aside type="tip" title="Kalau dikerjakan AI agent">
+Periksa contoh dalam prompt buatan agent: apakah label seimbang, apakah format konsisten, dan apakah ada contoh untuk kasus sulit. Minta ia menjalankan prompt pada kumpulan uji kecil dan melaporkan akurasinya.
+</Aside>
+
+## Ringkasan
+
+- Few-shot memberi beberapa pasangan masukan dan keluaran supaya model meniru format dan gaya.
+- Pilih contoh yang mewakili semua kelas, mirip kasus nyata, dan berformat identik.
+- Urutan dan keseimbangan contoh memengaruhi hasil, jadi periksa keduanya.
+- Nilai prompt dengan kumpulan uji, bukan satu dua percobaan.

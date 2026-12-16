@@ -19,7 +19,7 @@ hero:
 import { Icon } from '@astrojs/starlight/components';
 
 <div class="home-stats">
-	<div><strong>18</strong><span>bab pendek</span></div>
+	<div><strong>20</strong><span>bab pendek</span></div>
 	<div><strong>6</strong><span>bagian materi</span></div>
 	<div><strong>76</strong><span>blok kode untuk dicoba</span></div>
 </div>
@@ -74,15 +74,15 @@ import { Icon } from '@astrojs/starlight/components';
 
 </section>
 
-<section class="chap" data-section="prompting" data-total="3">
+<section class="chap" data-section="prompting" data-total="4">
 <img class="chap__art" src="sections/prompting.svg" alt="" width="240" height="96" loading="lazy" />
 
 ### Prompting
 
 <p class="chap__desc">Menulis prompt yang jelas, meminta output terstruktur, dan mengurangi halusinasi.</p>
-<p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
+<p class="chap__meta">4 bab · sekitar 13 menit<em data-progress></em></p>
 
-<button type="button" class="chap__open" data-chap-open>Lihat 3 bab</button>
+<button type="button" class="chap__open" data-chap-open>Lihat 4 bab</button>
 
 <dialog class="chap__dialog" aria-label="Daftar bab Prompting">
 <form method="dialog" class="chap__dialog-head"><strong>Prompting</strong><button type="submit" aria-label="Tutup">&times;</button></form>
@@ -91,21 +91,22 @@ import { Icon } from '@astrojs/starlight/components';
 <li><a href="prompting/prompt-basics/" title="Menulis prompt yang menyebut tujuan, pembaca, konteks, dan bentuk output, memisahkan instruksi dari data, dan memakai system prompt.">Dasar Menulis Prompt</a><small>3 mnt</small></li>
 <li><a href="prompting/structured-output/" title="Meminta jawaban model dalam bentuk JSON, memvalidasinya, dan memakai fitur structured outputs di API model supaya bentuknya selalu sesuai skema.">Output Terstruktur</a><small>3 mnt</small></li>
 <li><a href="prompting/hallucination/" title="Kenapa model bisa menjawab dengan lancar tapi salah, dan cara menekan risikonya dengan sumber, kutipan, pengecekan kode, tool, dan manusia.">Halusinasi</a><small>3 mnt</small></li>
+<li><a href="prompting/few-shot/" title="Memberi beberapa contoh masukan dan keluaran di dalam prompt supaya model meniru format dan gaya yang kamu mau, dan cara memilih contoh yang mewakili kasus nyata.">Few-shot, Mengajar dengan Contoh</a><small>3 mnt</small></li>
 </ol>
 
 </dialog>
 
 </section>
 
-<section class="chap" data-section="building" data-total="3">
+<section class="chap" data-section="building" data-total="4">
 <img class="chap__art" src="sections/building.svg" alt="" width="240" height="96" loading="lazy" />
 
 ### Membangun Aplikasi
 
 <p class="chap__desc">Memanggil API, menampilkan jawaban secara streaming, dan RAG buat menjawab dari dokumen sendiri.</p>
-<p class="chap__meta">3 bab · sekitar 10 menit<em data-progress></em></p>
+<p class="chap__meta">4 bab · sekitar 13 menit<em data-progress></em></p>
 
-<button type="button" class="chap__open" data-chap-open>Lihat 3 bab</button>
+<button type="button" class="chap__open" data-chap-open>Lihat 4 bab</button>
 
 <dialog class="chap__dialog" aria-label="Daftar bab Membangun Aplikasi">
 <form method="dialog" class="chap__dialog-head"><strong>Membangun Aplikasi</strong><button type="submit" aria-label="Tutup">&times;</button></form>
@@ -114,6 +115,7 @@ import { Icon } from '@astrojs/starlight/components';
 <li><a href="building/api-basics/" title="Bentuk request dan respons Messages API, cara mengambil teks dan menghitung biaya dari usage, serta menangani stop_reason dan error.">Memanggil API</a><small>4 mnt</small></li>
 <li><a href="building/streaming/" title="Menampilkan jawaban model sepotong demi sepotong lewat streaming, dari urutan event SSE sampai helper SDK dan cara merender teksnya di UI.">Streaming</a><small>3 mnt</small></li>
 <li><a href="building/rag/" title="Membuat model menjawab dari dokumenmu sendiri dengan RAG, mulai dari memecah dokumen, mengambil chunk yang relevan, sampai menyusun prompt yang menyebut sumber.">RAG</a><small>3 mnt</small></li>
+<li><a href="building/chunking/" title="Memecah dokumen panjang menjadi potongan yang tepat sebelum dibuat embedding, memilih ukuran dan tumpang tindih, dan menjaga potongan tetap bermakna dengan batas paragraf.">Memotong Dokumen untuk RAG</a><small>3 mnt</small></li>
 </ol>
 
 </dialog>
@@ -197,8 +199,8 @@ Tiap bab berisi contoh yang bisa dijalankan, lengkap dengan output.
 <ol class="path">
 <li><strong>Mulai</strong><span><a href="getting-started/introduction/">Pengenalan</a><a href="how-it-works/token/">Token</a></span></li>
 <li><strong>Cara Kerja</strong><span><a href="how-it-works/token-prediction/">Prediksi Token</a><a href="how-it-works/context-window/">Context Window</a></span></li>
-<li><strong>Prompting</strong><span><a href="prompting/prompt-basics/">Prompt Dasar</a><a href="prompting/structured-output/">Output Terstruktur</a></span></li>
-<li><strong>Membangun Aplikasi</strong><span><a href="building/api-basics/">API Dasar</a><a href="building/rag/">RAG</a></span></li>
+<li><strong>Prompting</strong><span><a href="prompting/prompt-basics/">Prompt Dasar</a><a href="prompting/structured-output/">Output Terstruktur</a><a href="prompting/few-shot/">Few-shot, Mengajar dengan Contoh</a></span></li>
+<li><strong>Membangun Aplikasi</strong><span><a href="building/api-basics/">API Dasar</a><a href="building/rag/">RAG</a><a href="building/chunking/">Memotong Dokumen untuk RAG</a></span></li>
 <li><strong>Agent</strong><span><a href="agent/tool-calling/">Tool Calling</a><a href="agent/agent-loop/">Agent Loop</a><a href="quality/evals/">Evals</a></span></li>
 </ol>
 
