@@ -1,46 +1,45 @@
-<svg width="909pt" height="571pt"
- viewBox="0.00 0.00 909.00 571.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(28.8 542.33)">
+<svg width="951pt" height="595pt"
+ viewBox="0.00 0.00 951.00 595.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(28.8 565.76)">
 <title>G</title>
-<text xml:space="preserve" text-anchor="middle" x="425.89" y="-10.6" font-family="Inter, Arial, sans-serif" font-size="22.00" fill="#555555">Satu topik per potongan</text>
+<text xml:space="preserve" text-anchor="middle" x="446.72" y="-10.6" font-family="Inter, Arial, sans-serif" font-size="22.00" fill="#555555">One topic per chunk</text>
 <g id="node1" class="node">
 <title>n0</title>
-<path fill="#ece2f8" stroke="#5d279b" stroke-width="3" d="M157.15,-313.57C157.15,-313.57 12.43,-313.57 12.43,-313.57 6.43,-313.57 0.43,-307.57 0.43,-301.57 0.43,-301.57 0.43,-246.37 0.43,-246.37 0.43,-240.37 6.43,-234.37 12.43,-234.37 12.43,-234.37 157.15,-234.37 157.15,-234.37 163.15,-234.37 169.15,-240.37 169.15,-246.37 169.15,-246.37 169.15,-301.57 169.15,-301.57 169.15,-307.57 163.15,-313.57 157.15,-313.57"/>
-<text xml:space="preserve" text-anchor="middle" x="84.79" y="-264.97" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">Dokumen</text>
+<path fill="#ece2f8" stroke="#5d279b" stroke-width="3" d="M163.12,-325.28C163.12,-325.28 11.75,-325.28 11.75,-325.28 5.75,-325.28 -0.25,-319.28 -0.25,-313.28 -0.25,-313.28 -0.25,-258.08 -0.25,-258.08 -0.25,-252.08 5.75,-246.08 11.75,-246.08 11.75,-246.08 163.12,-246.08 163.12,-246.08 169.12,-246.08 175.12,-252.08 175.12,-258.08 175.12,-258.08 175.12,-313.28 175.12,-313.28 175.12,-319.28 169.12,-325.28 163.12,-325.28"/>
+<text xml:space="preserve" text-anchor="middle" x="87.43" y="-276.68" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">Document</text>
 </g>
 <g id="node2" class="node">
 <title>n1</title>
-<path fill="#ece2f8" stroke="#5d279b" stroke-width="3" d="M378.71,-331.57C378.71,-331.57 234.87,-331.57 234.87,-331.57 228.87,-331.57 222.87,-325.57 222.87,-319.57 222.87,-319.57 222.87,-228.37 222.87,-228.37 222.87,-222.37 228.87,-216.37 234.87,-216.37 234.87,-216.37 378.71,-216.37 378.71,-216.37 384.71,-216.37 390.71,-222.37 390.71,-228.37 390.71,-228.37 390.71,-319.57 390.71,-319.57 390.71,-325.57 384.71,-331.57 378.71,-331.57"/>
-<text xml:space="preserve" text-anchor="middle" x="306.79" y="-282.97" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">Pecah per</text>
-<text xml:space="preserve" text-anchor="middle" x="306.79" y="-246.97" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">paragraf</text>
+<path fill="#ece2f8" stroke="#5d279b" stroke-width="3" d="M387.6,-343.28C387.6,-343.28 241.27,-343.28 241.27,-343.28 235.27,-343.28 229.27,-337.28 229.27,-331.28 229.27,-331.28 229.27,-240.08 229.27,-240.08 229.27,-234.08 235.27,-228.08 241.27,-228.08 241.27,-228.08 387.6,-228.08 387.6,-228.08 393.6,-228.08 399.6,-234.08 399.6,-240.08 399.6,-240.08 399.6,-331.28 399.6,-331.28 399.6,-337.28 393.6,-343.28 387.6,-343.28"/>
+<text xml:space="preserve" text-anchor="middle" x="314.43" y="-294.68" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">Split by</text>
+<text xml:space="preserve" text-anchor="middle" x="314.43" y="-258.68" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">paragraph</text>
 </g>
 <g id="edge1" class="edge">
 <title>n0&#45;&gt;n1</title>
-<path fill="none" stroke="#5d279b" stroke-width="3" d="M170.53,-273.97C181.89,-273.97 193.62,-273.97 205.21,-273.97"/>
-<polygon fill="#5d279b" stroke="#5d279b" stroke-width="3" points="204.91,-278.17 216.91,-273.97 204.91,-269.77 204.91,-278.17"/>
+<path fill="none" stroke="#5d279b" stroke-width="3" d="M176.39,-285.68C187.95,-285.68 199.88,-285.68 211.64,-285.68"/>
+<polygon fill="#5d279b" stroke="#5d279b" stroke-width="3" points="211.58,-289.88 223.58,-285.68 211.58,-281.48 211.58,-289.88"/>
 </g>
 <g id="node3" class="node">
 <title>n2</title>
-<path fill="#ece2f8" stroke="#5d279b" stroke-width="3" d="M577.48,-349.57C577.48,-349.57 456.1,-349.57 456.1,-349.57 450.1,-349.57 444.1,-343.57 444.1,-337.57 444.1,-337.57 444.1,-210.37 444.1,-210.37 444.1,-204.37 450.1,-198.37 456.1,-198.37 456.1,-198.37 577.48,-198.37 577.48,-198.37 583.48,-198.37 589.48,-204.37 589.48,-210.37 589.48,-210.37 589.48,-337.57 589.48,-337.57 589.48,-343.57 583.48,-349.57 577.48,-349.57"/>
-<text xml:space="preserve" text-anchor="middle" x="516.79" y="-300.97" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">Gabung</text>
-<text xml:space="preserve" text-anchor="middle" x="516.79" y="-264.97" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">sampai</text>
-<text xml:space="preserve" text-anchor="middle" x="516.79" y="-228.97" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">ukuran</text>
+<path fill="#ece2f8" stroke="#5d279b" stroke-width="3" d="M638.95,-343.28C638.95,-343.28 465.92,-343.28 465.92,-343.28 459.92,-343.28 453.92,-337.28 453.92,-331.28 453.92,-331.28 453.92,-240.08 453.92,-240.08 453.92,-234.08 459.92,-228.08 465.92,-228.08 465.92,-228.08 638.95,-228.08 638.95,-228.08 644.95,-228.08 650.95,-234.08 650.95,-240.08 650.95,-240.08 650.95,-331.28 650.95,-331.28 650.95,-337.28 644.95,-343.28 638.95,-343.28"/>
+<text xml:space="preserve" text-anchor="middle" x="552.43" y="-294.68" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">Merge up to</text>
+<text xml:space="preserve" text-anchor="middle" x="552.43" y="-258.68" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">a size</text>
 </g>
 <g id="edge2" class="edge">
 <title>n1&#45;&gt;n2</title>
-<path fill="none" stroke="#5d279b" stroke-width="3" d="M392.09,-273.97C403.36,-273.97 414.96,-273.97 426.32,-273.97"/>
-<polygon fill="#5d279b" stroke="#5d279b" stroke-width="3" points="426.18,-278.17 438.18,-273.97 426.18,-269.77 426.18,-278.17"/>
+<path fill="none" stroke="#5d279b" stroke-width="3" d="M400.97,-285.68C412.49,-285.68 424.45,-285.68 436.38,-285.68"/>
+<polygon fill="#5d279b" stroke="#5d279b" stroke-width="3" points="436.03,-289.88 448.03,-285.68 436.03,-281.48 436.03,-289.88"/>
 </g>
 <g id="node4" class="node">
 <title>n3</title>
-<path fill="#ece2f8" stroke="#5d279b" stroke-width="3" d="M839.72,-331.57C839.72,-331.57 655.86,-331.57 655.86,-331.57 649.86,-331.57 643.86,-325.57 643.86,-319.57 643.86,-319.57 643.86,-228.37 643.86,-228.37 643.86,-222.37 649.86,-216.37 655.86,-216.37 655.86,-216.37 839.72,-216.37 839.72,-216.37 845.72,-216.37 851.72,-222.37 851.72,-228.37 851.72,-228.37 851.72,-319.57 851.72,-319.57 851.72,-325.57 845.72,-331.57 839.72,-331.57"/>
-<text xml:space="preserve" text-anchor="middle" x="747.79" y="-282.97" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">Embedding</text>
-<text xml:space="preserve" text-anchor="middle" x="747.79" y="-246.97" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">per potongan</text>
+<path fill="#ece2f8" stroke="#5d279b" stroke-width="3" d="M881.79,-343.28C881.79,-343.28 717.08,-343.28 717.08,-343.28 711.08,-343.28 705.08,-337.28 705.08,-331.28 705.08,-331.28 705.08,-240.08 705.08,-240.08 705.08,-234.08 711.08,-228.08 717.08,-228.08 717.08,-228.08 881.79,-228.08 881.79,-228.08 887.79,-228.08 893.79,-234.08 893.79,-240.08 893.79,-240.08 893.79,-331.28 893.79,-331.28 893.79,-337.28 887.79,-343.28 881.79,-343.28"/>
+<text xml:space="preserve" text-anchor="middle" x="799.43" y="-294.68" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">Embedding</text>
+<text xml:space="preserve" text-anchor="middle" x="799.43" y="-258.68" font-family="Inter, Arial, sans-serif" font-size="30.00" fill="#1b1b1f">per chunk</text>
 </g>
 <g id="edge3" class="edge">
 <title>n2&#45;&gt;n3</title>
-<path fill="none" stroke="#5d279b" stroke-width="3" d="M590.88,-273.97C602.21,-273.97 614.18,-273.97 626.23,-273.97"/>
-<polygon fill="#5d279b" stroke="#5d279b" stroke-width="3" points="626.14,-278.17 638.14,-273.97 626.14,-269.77 626.14,-278.17"/>
+<path fill="none" stroke="#5d279b" stroke-width="3" d="M652.38,-285.68C663.93,-285.68 675.78,-285.68 687.48,-285.68"/>
+<polygon fill="#5d279b" stroke="#5d279b" stroke-width="3" points="687.35,-289.88 699.35,-285.68 687.35,-281.48 687.35,-289.88"/>
 </g>
 </g>
 </svg>

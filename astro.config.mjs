@@ -13,7 +13,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'Learn LLM',
-			description: 'Belajar cara kerja LLM dan cara membangun aplikasi di atasnya: token, prompting, API, RAG, tool calling, dan agent.',
+			description: 'Learn how LLMs work and how to build applications on top of them: tokens, prompting, APIs, RAG, tool calling, and agents.',
 			defaultLocale: 'root',
 			locales: { root: { label: 'English', lang: 'en' } },
 			lastUpdated: false,
