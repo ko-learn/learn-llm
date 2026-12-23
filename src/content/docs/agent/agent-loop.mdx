@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-A customer writes, "Order 2 Gayo 250 g and 1 V60 filter, ship to 12 Kaliurang St., Yogyakarta." The Seduh assistant has to check stock, work out the total, and then create the order, and the model decides the order of those steps itself.
+When you cook without a recipe, you taste, add salt, taste again, and stop when it's good. An agent works in the same kind of circle. A customer writes, "Order 2 Gayo 250 g and 1 V60 filter, ship to 12 Kaliurang St., Yogyakarta." The Seduh assistant has to check the stock, work out the total, and then create the order. The model decides the order of those steps itself.
 
 ## The loop
 
-An agent is basically a loop: call the model, run the tools it asks for, send back the results, and repeat until `stop_reason` is no longer `tool_use`. In the chapter [Tool Calling](../tool-calling/) you wrote one round, and here that round is repeated. The module below keeps the loop apart from the model, so the fake model can be swapped for `client.messages.create` without changing the loop. There are two safeguards: a `maxSteps` limit, and `runTool`, which turns an exception into a `tool_result` with `is_error: true`.
+An agent is basically a loop. Call the model, run the tools it asks for, send back the results, and repeat until `stop_reason` is no longer `tool_use`. In the chapter [Tool Calling](../tool-calling/), you wrote one round. Here, you repeat that round. The module below keeps the loop and the model apart, so you can replace the fake model with `client.messages.create` and don't have to change the loop. Two things keep it safe: the limit `maxSteps`, and `runTool`, which turns an exception into a `tool_result` with `is_error: true`.
 
 ```js title="agent.mjs"
 // Fake data for the simulation
@@ -95,7 +95,7 @@ export function scenarioModel(responses) {
 
 ## A task with several steps
 
-The first scenario runs smoothly from the stock check to the created order.
+In the first scenario, everything goes well, from checking the stock to creating the order.
 
 ```js
 import { runAgent, scenarioModel, request, reply } from './agent.mjs';
@@ -128,7 +128,7 @@ Step 4: done (end_turn), history 8 messages
 Answer: Order SD-1042 has been created. The total is IDR 235,000, with free shipping.
 ```
 
-In step 1 the model asks for two `check_stock` calls at once, and both results go back in a single `user` message. If you split them into two messages, a history like that teaches the model to stop calling tools in parallel. The final history is 8 messages: the question, three pairs of tool request and result, then the answer.
+In step 1, the model asks for two `check_stock` calls at once, and both results go back in a single `user` message. Don't split them into two messages. If the history looks like that, the model learns to stop calling tools in parallel. At the end, the history has 8 messages: the question, three pairs of tool request and result, and the answer.
 
 ## When a tool fails
 
@@ -153,11 +153,11 @@ Step 2: done (end_turn), history 4 messages
 Answer: Sure! Where should the order be shipped?
 ```
 
-The loop doesn't crash. The error message from the handler reaches the model as a `tool_result` with `is_error: true`, and the model uses it to ask the customer. So write error messages that say what went wrong and what to do next.
+The loop doesn't crash. The model gets the error message from the handler as a `tool_result` with `is_error: true`, and then it asks the customer. So write error messages that say what went wrong and what to do next.
 
 ## The step limit
 
-A model that goes the wrong way can call tools over and over, and every round adds to the bill.
+When a model goes the wrong way, it can call tools over and over, and you pay for every round.
 
 ```js
 import { runAgent, scenarioModel, request } from './agent.mjs';
@@ -180,19 +180,22 @@ Stopped: step limit of 3 reached
 Answer: null
 ```
 
-When the limit is reached, give the user a clear message and save the history for inspection.
+When you reach the limit, show the user a clear message, and save the history so you can look at it later.
 
-The Seduh order flow is really always the same: check stock, calculate, create the order. For a fixed sequence, a plain workflow that calls those functions one by one is cheaper and easier to test. An agent pays off when the steps are hard to decide in advance, the result is worth the higher cost, and mistakes can be caught. If you don't want to write the loop yourself, the SDK has a tool runner (beta) through `client.beta.messages.toolRunner()`. There are also Managed Agents (beta), where Anthropic runs the loop and a sandbox for its tools, with a runtime cost on top of tokens.
+In fact, the order at Seduh always goes the same way: check the stock, calculate, create the order. If the steps are always the same, use a plain workflow that calls those functions one by one. It's cheaper and easier to test. An agent pays off when you can't know the steps in advance, when the result is worth the higher cost, and when you can catch mistakes. If you don't want to write the loop yourself, the SDK has a tool runner (beta) with `client.beta.messages.toolRunner()`. There are also Managed Agents (beta). There, Anthropic runs the loop and a sandbox for its tools, and you pay for the runtime on top of the tokens.
 
 <Aside type="tip" title="If an AI agent does the work">
-- Look for every `while (true)` or agent loop in the code. There must be a step limit that stops it.
-- Check the tool handlers that create or change data. An exception must end up as a `tool_result` with `is_error: true`, and the loop must not crash.
-- Check that all `tool_result` blocks from one model response are sent in a single `user` message.
+- Look for every `while (true)` or agent loop in the code. It must have a step limit that stops it.
+- Check the tool handlers that create or change data. An exception must become a `tool_result` with `is_error: true`, and the loop must not crash.
+- Check that all `tool_result` blocks for one model response go into a single `user` message.
 </Aside>
 
 ## Summary
 
-- An agent is a loop: call the model, run the tools it asks for, send back the results, and repeat until `stop_reason` is not `tool_use`.
-- Parallel tool calls are answered with all the `tool_result` blocks in one `user` message.
-- A tool error is sent as a `tool_result` with `is_error: true`, so the model can fix its step or ask the user.
-- Always set a step limit. For a fixed order of work, a plain workflow is cheaper and easier to test than an agent.
+An agent is a loop: call the model, run the tools it asks for, send back the results, and repeat until `stop_reason` isn't `tool_use` anymore. When the model calls several tools at once, answer with all the `tool_result` blocks in one `user` message. Send a tool error as a `tool_result` with `is_error: true`, so the model can correct itself or ask the user.
+
+Always set a step limit. And if the order of the work never changes, a plain workflow is cheaper and easier to test than an agent.
+
+---
+
+**Reviewer's Note:** This loop treats every `stop_reason` other than `tool_use` as "done". In real code, handle `max_tokens` and `refusal` separately, or you may show half an answer as if it were complete. Also, `create_order` doesn't check the stock itself. It trusts that the model did so. A handler that changes data should check that kind of rule on its own.

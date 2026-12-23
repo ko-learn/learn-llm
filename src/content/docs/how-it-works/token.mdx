@@ -7,17 +7,17 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Ask a model to count the letter `f` in the word `coffeemilk`, and now and then it gets it wrong. The cause is the same as the reason API bills are counted per token: the model reads numbered pieces of text called tokens, and it never sees the letters inside them directly.
+Imagine that you read a book where every word is a picture. You'd know what each picture means, but not how to spell it. That's how a model reads. Ask it to count the letter `f` in the word `coffeemilk`, and now and then it gets it wrong. The model reads pieces of text with numbers, called tokens, and it never sees the letters inside them directly. That's also why you pay for the API per token.
 
 ## Why not words or letters
 
-A model can only work with numbers, so text is cut up first and every piece gets a number. If the pieces are letters, the token list (the vocabulary) is small, but one paragraph becomes hundreds of steps processed one by one. If the pieces are whole words, the vocabulary swells because `coffee`, `coffees`, and `coffee-making` each need their own number, while a typo or a new product name can't be written at all.
+A model can only work with numbers. So the text is cut into pieces first, and every piece gets a number. What if the pieces are letters? Then the list of tokens (the vocabulary) is small, but one paragraph turns into hundreds of steps. What if they're whole words? Then the vocabulary gets huge, because `coffee`, `coffees`, and `coffee-making` each need their own number. And you couldn't write a typo or a new product name at all.
 
-Modern tokenizers take the middle road: words that appear often become one token, and rare words are split up, down to the byte level if needed. Many tokenizers build those pieces with byte-pair encoding (BPE) or a variant of it.
+Modern tokenizers do something in between. Common words often become one token. Rare words are split into smaller parts, down to single bytes if needed. Many tokenizers build those pieces with byte-pair encoding (BPE), or something close to it.
 
 ## A toy BPE
 
-Start from single letters, join the adjacent pair that appears most often in the training data into a new token, then repeat. Every join (merge) is written down as a rule, which is later applied to new text in the same order.
+Start with single letters. Find the two neighbors that appear together most often in the training data, and join them into a new token. Then repeat. Every join (merge) becomes a rule, and later you apply the rules to new text in the same order.
 
 ```js title="bpe.mjs"
 // Toy tokenizer: a simple byte-pair encoding that works per letter.
@@ -78,7 +78,7 @@ export function toIds(token, rules) {
 }
 ```
 
-Train it on a list of coffee shop menu items, with eight merges:
+We train it on a list of drinks from a coffee shop, with eight merges:
 
 ```js
 import { train, tokenize, toIds } from './bpe.mjs';
@@ -107,11 +107,11 @@ milky -> milk | y -> [263, 121]
 orders -> o | r | d | e | r | s -> [111, 114, 100, 101, 114, 115]
 ```
 
-coffee and milk become whole tokens because they appear often. milky becomes milk plus one letter, and orders, which never appears in the data, stays split into single letters. The model itself only receives the row of numbers at the end of each line. A real tokenizer works on bytes, splits spaces and punctuation too, and has a vocabulary of tens of thousands of tokens or more.
+coffee and milk become whole tokens because they appear often. milky becomes milk plus one letter. orders never appears in the data, so it stays split into single letters. The model itself only gets the row of numbers at the end of each line. A real tokenizer works on bytes. It also splits spaces and punctuation, and its vocabulary has tens of thousands of tokens or more.
 
 ## Other languages often cost more
 
-The merges that form depend on the tokenizer's training data. This program trains the toy tokenizer above on data that is mostly English, then splits two sentences with a similar meaning.
+Which merges you get depends on the training data of the tokenizer. This program trains the toy tokenizer above on data that's mostly English. Then it splits two sentences that mean almost the same.
 
 ```js
 import { train, tokenize } from './bpe.mjs';
@@ -136,15 +136,15 @@ for (const sentences of ['your order has been shipped', 'su pedido ya fue enviad
 8 tokens: su | pedido | ya | fue | en | v | i | ado
 ```
 
-The English sentence takes 5 tokens because its words were common in the training data. The Spanish sentence means the same thing but takes 8, because only a few of its pieces were learned and the rest fall apart into letters. A real tokenizer sees much more text than this, so the gap is smaller, but it is still there for languages that are rare in its data. That means the same message can cost more and take up more of the context window in some languages.
+The English sentence takes 5 tokens, because its words were common in the training data. The Spanish sentence means the same thing but takes 8. The tokenizer only learned a few of its pieces, and the rest falls apart into letters. A real tokenizer sees much more text than this, so the gap is smaller. But for languages that are rare in its data, the gap is still there. So in some languages, the same message can cost more and take up more of the context window.
 
 ## Why models struggle to count letters
 
-In the first output, coffeemilk reaches the model as [260, 263]. To count the letter  in it, the model has to remember how both tokens are spelled from training, because it never sees the letters themselves. The same goes for reversing a word or measuring the length of a text. Newer models often get these right, but when the result must be certain, such as validating the length of a username, use ordinary code.
+In the first output, coffeemilk reaches the model as [260, 263]. To count the letter `f` in it, the model has to remember from its training how both tokens are spelled, because it never sees the letters themselves. It's the same when you ask it to reverse a word or to measure how long a text is. Newer models often get this right. But if you must be sure, for example when you check the length of a username, use ordinary code.
 
 ## Counting real tokens
 
-Every model has its own tokenizer, and the model API offers an endpoint that counts tokens without running the model:
+Every model has its own tokenizer. The model API has an endpoint that counts tokens without running the model:
 
 ```js title="count-tokens.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -161,16 +161,14 @@ for (const text of sentences) {
 }
 ```
 
-Use the same model name you will call later, because counts can differ between models. Don't use the tokenizer of another model such as OpenAI's `tiktoken`: its count comes out lower than the model's own count, especially for code and non-English text. After a real call, the response from `client.messages.create()` also carries `usage.input_tokens` and `usage.output_tokens`.
+Use the same model name that you'll call later, because the counts can be different between models. Don't use the tokenizer of another model, such as OpenAI's `tiktoken`. Its count is lower than the model's own count, especially for code and for text that isn't English. After a real call, the response from `client.messages.create()` also has `usage.input_tokens` and `usage.output_tokens`.
 
 <Aside type="tip" title="If an AI agent does the work">
-For token counting code that an agent wrote, run `git grep -n -E "tiktoken|gpt-tokenizer"`, which must return nothing. Then match the `model` in every `countTokens` call with the `model` in the `messages.create` whose cost is being worked out.
+If an agent wrote code that counts tokens, run `git grep -n -E "tiktoken|gpt-tokenizer"`, which must return nothing. Then compare the `model` in every `countTokens` call with the `model` in the `messages.create` call whose cost you want to know. They should be the same.
 </Aside>
 
 ## Summary
 
-- A model reads tokens, which are numbered pieces of text, and doesn't see the letters inside them.
-- BPE builds a vocabulary by joining the pairs that appear most often in the training data.
-- Text that is rare in the tokenizer's training data needs more tokens, so cost and context window use go up too.
-- Tasks at the letter level whose result must be certain are safer to do with code.
-- Count a model's tokens with `client.messages.countTokens()` and the same model, not with another model's tokenizer.
+A model reads tokens, which are pieces of text with a number, and it doesn't see the letters inside them. BPE builds a vocabulary: it joins the pairs that appear most often in the training data. If your text is rare in that data, it needs more tokens, so it costs more and fills up the context window faster.
+
+If you work with single letters and must be sure of the result, use code. And count tokens with `client.messages.countTokens()` and the same model, not with the tokenizer of another model.

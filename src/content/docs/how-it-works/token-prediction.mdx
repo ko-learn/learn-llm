@@ -7,13 +7,13 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Send the same prompt twice, and the answer can differ. The cause is in how the next token is chosen: the model works out probabilities for many candidates, then one of them is drawn.
+Picture a wheel of fortune where some fields are big and others are small. The model spins a wheel like that for every token. It gives each candidate a probability, then one of them is drawn. That's why you can send the same prompt twice and get two different answers.
 
 ## From scores to probabilities
 
-At each step, the model gives a score to every token in the vocabulary. These raw scores are called logits, and they can be any number. The softmax function turns them into probabilities: each score is used as an exponent and divided by the total, so the results are all positive and add up to 100%.
+At each step, the model gives a score to every token in the vocabulary. These raw scores are called logits, and they can be any number. The softmax function turns them into probabilities. It uses each score as an exponent and divides by the total. So all the results are positive, and they add up to 100%.
 
-The examples in this chapter use the text `Coffee tastes best when` with five candidates and logits made up for the purpose. The functions are kept in one file so they can be reused.
+The examples in this chapter use the text `Coffee tastes best when` with five candidates. We made up the logits. The functions are in one file, so we can use them again.
 
 ```js title="sampling.mjs"
 // Turn scores (logits) into probabilities. Temperature divides the scores first.
@@ -66,11 +66,11 @@ night      logit 1.4  probability 8.1%
 late-night logit 0.3  probability 2.7%
 ```
 
-A logit gap of half a point between `morning` and `rain` becomes a decent gap in probability, because the exponent magnifies differences. A real model works this out for the whole vocabulary at every step.
+Between `morning` and `rain`, the logits are only half a point apart. In the probabilities, the gap is much bigger, because the exponent makes differences larger. A real model does this for the whole vocabulary at every step.
 
 ## Greedy or sampling
 
-Greedy always takes the candidate with the highest probability. Sampling draws according to the probabilities, so `morning` comes out about 44 times in 100 and `late-night` about 3 times.
+Greedy always takes the candidate with the highest probability. Sampling draws one by chance, but the probabilities count. So `morning` comes out about 44 times in 100, and `late-night` about 3 times.
 
 ```js
 import { softmax, seededRandom, sample } from './sampling.mjs';
@@ -91,11 +91,11 @@ greedy  : morning morning morning morning morning morning morning morning
 sampling: rain morning rain morning morning chill morning rain
 ```
 
-Greedy is consistent, but for long text the result tends to be flat and easily gets stuck repeating the same phrase. Sampling gives variety, and this is why the same prompt can produce different answers. The seed in this example is only there so the result can be repeated.
+Greedy gives you the same result every time. But long texts often get flat, and they easily get stuck and repeat the same phrase. Sampling gives you variety, and that's why the same prompt can produce different answers. We only use a seed in this example so that you can repeat the result.
 
 ## Temperature
 
-Temperature divides every logit before softmax. A value below 1 widens the gaps between scores, so the top candidate dominates more. A value above 1 narrows them, so candidates that were rare get a share. The three sample rows below use the same seed, so the difference is purely because of temperature.
+Temperature divides every logit before softmax. A value below 1 makes the gaps between scores bigger, so the top candidate wins even more often. A value above 1 makes the gaps smaller, so rare candidates get a chance. The three rows of samples below use the same seed, so only the temperature makes the difference.
 
 ```js
 import { softmax, seededRandom, sample } from './sampling.mjs';
@@ -122,11 +122,11 @@ T=2: morning 32.4%, rain 25.2%, chill 20.6%, night 13.8%, late-night 8.0%
   samples: morning rain rain chill rain night
 ```
 
-At `T=0.5`, `morning` wins four times out of six. At `T=2`, `night` starts to show up. A low temperature suits tasks where the answer must be stable, like pulling data out of text. A high temperature gives variety for brainstorming, with the risk of the answer wandering more.
+At `T=0.5`, `morning` wins four times out of six. At `T=2`, `night` starts to show up. A low temperature is good when the answer has to be stable, for example when you pull data out of text. A high temperature gives you variety when you look for ideas, but the answer may also wander off more.
 
 ## Top-k, top-p, and one token per step
 
-There are two other ways to limit the draw. Top-k keeps only the top k candidates, while top-p keeps the top candidates until their total probability reaches p. Both cut off the long tail of tokens with small probability one by one, but added together they can be quite a lot.
+You can also limit the draw in two other ways. Top-k keeps only the best k candidates. Top-p keeps the best candidates until their probabilities add up to p. Both cut off the long tail of unlikely tokens. Each one of those has a tiny chance, but together they can add up to quite a lot.
 
 ```js
 import { softmax } from './sampling.mjs';
@@ -152,11 +152,11 @@ top-k=2  : morning, rain
 top-p=0.9: morning, rain, chill, night (total 97.3%)
 ```
 
-After one token is chosen, it is appended to the text, then the whole process repeats for the next token until the model produces an end marker token or the `max_tokens` limit is reached. A 300 token answer means 300 steps like the one above. Because every choice affects the next step, one different draw early on can take the answer in a very different direction.
+After the model chooses a token, that token is added to the text. Then everything repeats for the next token, until the model produces an end marker or reaches the `max_tokens` limit. An answer of 300 tokens means 300 steps like the one above. Every choice changes the next step, so one different draw early on can take the answer in a very different direction.
 
 ## In the model API
 
-The newest models don't accept `temperature`, `top_p`, and `top_k` at all: a request that includes any of them, whatever the value, fails with a 400 error. The setting that is available is `effort`, how deeply the model thinks before answering: `low`, `medium` (the default), `high`, `xhigh`, or `max`. On Opus 5.5 this thinking is always on and its tokens are billed as output, so low effort is faster and cheaper, while high effort is more thorough for hard tasks.
+The newest models don't accept `temperature`, `top_p`, and `top_k` at all. If a request has any of them, whatever the value, it fails with a 400 error. What you can set is `effort`, which is how deeply the model thinks before it answers: `low`, `medium` (the default), `high`, `xhigh`, or `max`. On Opus 5.5, this thinking is always on, and you pay for its tokens as output. So low effort is faster and cheaper, and high effort is more careful with hard tasks.
 
 ```js title="continue.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -178,15 +178,14 @@ for (const block of response.content) {
 }
 ```
 
-Run it twice, and the answers can differ. If your program needs consistent results, rely on clear instructions and validate the output, as in the chapter [Structured Output](../../prompting/structured-output/).
+Run it twice, and the answers can be different. If your program needs the same kind of result every time, use clear instructions and check the output, as in the chapter [Structured Output](../../prompting/structured-output/).
 
 <Aside type="tip" title="If an AI agent does the work">
-Coding agents sometimes add `temperature: 0.7` out of habit from old examples. After the agent writes code that calls a model, run `git grep -n -E "temperature|top_p|top_k"`. If any of them is sent to `messages.create` for the model in use, remove it, then set the depth of the answer through `output_config.effort`.
+Coding agents sometimes add `temperature: 0.7` out of habit, because old examples have it. After an agent writes code that calls a model, run `git grep -n -E "temperature|top_p|top_k"`. If the code sends any of them to `messages.create` for the model you use, remove it. Then set how deeply the model thinks with `output_config.effort`.
 </Aside>
 
 ## Summary
 
-- The model gives a score (logit) to every token, and softmax turns it into probabilities.
-- Greedy always picks the top token, while sampling draws according to probabilities, so the same prompt can produce different answers.
-- Temperature, top-k, and top-p reshape the draw, and text is built one token per step in a loop.
-- The example model rejects a request that carries any of those three parameters. `effort` is what you use to trade depth against speed and cost.
+The model gives every token a score (logit), and softmax turns the scores into probabilities. Greedy always picks the top token. Sampling draws one, and likely tokens win more often, so the same prompt can produce different answers. Temperature, top-k, and top-p change the draw. The text grows one token per step, in a loop.
+
+The example model refuses a request with any of those three parameters. Use `effort` to choose between depth on one side and speed and cost on the other.

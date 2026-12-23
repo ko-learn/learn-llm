@@ -7,17 +7,17 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-You ask a model about the return policy of your own shop, and it answers with confidence: returns are accepted for up to 30 days and shipping is free. It sounds professional, but neither of those things is in your policy.
+You know that friend who always gives you directions, even when they've never been to the place? A model can be like that. You ask it about the return policy of your own shop, and it answers with confidence: you accept returns for up to 30 days, and shipping is free. It sounds professional, but neither of those things is in your policy.
 
 ## Why a model makes things up
 
-A fluent but wrong answer like that is called a hallucination. A model is trained to build plausible text, and a specific, confident answer often sounds the most plausible, even when the information isn't in the training data. There is no built-in step that checks the answer against facts, just like the toy autocomplete in the chapter [Introduction to LLMs](../../getting-started/introduction/).
+When an answer is fluent but wrong like that, we call it a hallucination. A model learns to build text that sounds right, and a specific, confident answer often sounds best, even when the information isn't in its training data. It has no built-in step that checks the answer against facts, just like the toy in the chapter [Introduction to LLMs](../../getting-started/introduction/).
 
-The risk is greatest for details that rarely appear in the training data: numbers, dates, reference titles, function names, events after the knowledge cutoff, and internal information. The return policy of your shop is clearly not in the training data, so without a source, the model can only guess from the policies of other shops.
+The risk is biggest for details that rarely appear in the training data: numbers, dates, titles of sources, names of functions, events after the knowledge cutoff, and internal information. The return policy of your shop is clearly not in the training data. So without a source, the model can only guess from the policies of other shops.
 
 ## Give a source, allow "I don't know"
 
-The most effective way: paste the source document into the prompt and ask the model to answer only from it. Ask for an exact quote for every fact too, so the answer can be checked. Finally, give a clear way out when the answer isn't in the source. Without that permission, the model tends to give an answer anyway.
+This works best: put the source document in the prompt, and ask the model to answer only from it. Also ask for an exact quote for every fact, so you can check the answer. Finally, tell the model what to say when the answer isn't in the source. If you don't allow it to say "I don't know", it tends to answer anyway.
 
 ```text title="Prompt"
 <policy>
@@ -38,7 +38,7 @@ My coffee arrived damaged. Can I still return it? How long until I get my money 
 
 ## Check quotes with code
 
-Because the quotes have to be exact, code can check them. This program takes every piece of text between quotation marks from a simulated answer, then looks for it in the source after normalizing spaces and letter case.
+The quotes have to be exact, so code can check them. This program takes every piece of text between quotation marks from a made-up answer. It evens out the spaces and the upper and lower case, then looks for the quote in the source.
 
 ```js
 const source = `Seduh return policy:
@@ -71,21 +71,20 @@ MISSING    Refunds are issued within 1 business day.
 1 quotes not found, answer held for human review
 ```
 
-The third quote sounds reasonable, but that sentence never existed in the policy, and its number differs from the source, which says 3 business days. This check is cheap and can run automatically before the answer is sent to a customer. Its limit: a matching quote only proves the sentence is in the source. A conclusion the model draws from that sentence can still be wrong.
+The third quote sounds reasonable, but that sentence was never in the policy. Its number is different too, because the source says 3 business days. This check is cheap, and it can run automatically before a customer gets the answer. But it has a limit. If a quote matches, you only know that the sentence is in the source. The model can still draw a wrong conclusion from it.
 
 ## Verification and a person in the loop
 
-For facts outside the documents you have, give the model a tool to look them up, for example web search or a query on the orders database, so it fetches current data instead of relying on memory. The model API offers a web search tool that runs on the server side.
+Some facts aren't in the documents you have. For those, give the model a tool to look them up, for example web search or a query on the orders database. Then it gets current data and doesn't rely on its memory. The model API has a web search tool that runs on the server.
 
-For risky decisions, like a large refund, health information, or legal matters, keep a person involved. The model writes a draft and shows its sources, then an authorized person checks and decides.
+Some decisions are risky, like a large refund, health information, or legal questions. Keep a person involved in those. The model writes a draft and shows its sources, and then someone with the right to decide checks it and decides.
 
 <Aside type="tip" title="If an AI agent does the work">
-A coding agent can also make up file paths, function names, or package names that look like real packages. Before running `npm install` for a package an agent suggested, run `npm view package-name name repository.url time.created`. A package that doesn't exist gives `npm error code E404`, and a package that was created only a few days ago is worth suspecting. For a function the agent calls, run `git grep -n "functionName"` and make sure its definition really exists.
+A coding agent can also make up file paths, function names, or package names that look real. Before you run `npm install` for a package that an agent suggested, run `npm view package-name name repository.url time.created`. If the package doesn't exist, you get `npm error code E404`. If someone created it only a few days ago, be suspicious. For a function that the agent calls, run `git grep -n "functionName"` and make sure that it's really defined somewhere.
 </Aside>
 
 ## Summary
 
-- Hallucination happens because a model builds plausible text with no built-in fact-checking step.
-- Give a source document, ask for exact quotes, and allow the model to answer "I don't know".
-- Check quotes with code before an answer is used, and remember that a matching quote doesn't prove the conclusion is right.
-- Use tools to fetch current facts, and keep a person involved in risky decisions.
+Models hallucinate because they build text that sounds right, and they have no built-in step to check facts. So give them a source document, ask for exact quotes, and allow them to answer "I don't know". Check the quotes with code before you use an answer, and remember that a matching quote doesn't prove that the conclusion is right.
+
+Use tools to get current facts, and keep a person involved in risky decisions.

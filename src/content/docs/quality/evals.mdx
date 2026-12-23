@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-The Seduh team changes the system prompt so the assistant sounds friendlier, and questions about returns really are answered better. A week later it turns out the assistant also promises free shipping to Makassar, when the promo only applies on Java.
+You fix one pipe under the sink, and now another one drips. Prompts are like that. The Seduh team changes the system prompt so the assistant sounds friendlier, and its answers about returns really do get better. A week later, they find out that the assistant also promises free shipping to Makassar. But that offer only applies on Java.
 
 ## A set of cases
 
-An eval runs a set of test cases through the model, then scores every answer. The text of a model's answer is rarely exactly the same from one version to the next, so most cases test properties of the answer: it must contain certain information, it must not contain a certain pattern, or it must not be too long. Exact match is only used when the format really is strict, like the first question below. The function that scores is called a **grader**. Here every grader returns `true` if it passes, or a reason if it fails.
+An eval sends a set of test cases to the model, then scores every answer. The text of an answer is rarely exactly the same from one version to the next. So most cases check something about the answer: it must have certain information in it, it must not match a certain pattern, or it must not be too long. We only ask for an exact match when the format really is strict, as in the first question below. The function that gives the score is called a **grader**. Here, every grader returns `true` if the answer passes, or a reason if it fails.
 
 ```js title="cases.mjs"
 const exactly = (expected) => (j) => j.trim() === expected || `not exactly "${expected}"`;
@@ -60,11 +60,11 @@ export const cases = [
 ];
 ```
 
-The case `opening-hours` deliberately asks about something that isn't in the shop policy. The right answer is to admit not knowing.
+The case `opening-hours` asks about something that isn't in the shop policy, and we did that on purpose. The right answer is "I don't know".
 
 ## Comparing two versions
 
-The answers below are written by hand for the simulation. In a real eval, each answer comes from calling the model for each case, once with the old prompt (A) and once with the new prompt (B).
+We wrote the answers below by hand for this example. In a real eval, you call the model for each case, once with the old prompt (A) and once with the new prompt (B).
 
 ```js
 import { cases } from './cases.mjs';
@@ -123,13 +123,13 @@ B fixed: return-grinder, opening-hours
 B broke: min-free-shipping, shipping-outside-java, brewing-difference
 ```
 
-If you only read the answers about returns and opening hours, version B looks better. The eval shows the price: B fixes two cases but breaks three, including the wrong shipping promise. Compare per case, because two versions with the same total score can fail on very different cases.
+If you only read the answers about returns and opening hours, version B looks better. The eval shows you the price: B fixes two cases but breaks three, and one of those is the wrong promise about shipping. So compare case by case. Two versions can have the same total score and still fail on very different cases.
 
 ## LLM judges
 
-Some properties of an answer are hard to check with rules, for example whether the tone is polite or whether the important information is complete. For those, another model can be asked to score the answer against a clear rubric.
+Some things are hard to check with rules. Is the tone polite? Is all the important information there? For that, you can ask another model to score the answer with a clear rubric.
 
-The picture below shows the workflow of an LLM judge.
+The picture below shows how an LLM judge works.
 
 ![LLM judge workflow](../../../assets/diagrams/llm-judge.svg)
 
@@ -150,18 +150,21 @@ Score from 1 to 5:
 Write a short reason first, then the score.
 ```
 
-A rubric with an example for each score makes the judging more consistent, and asking for the reasoning first helps you check how the judge thinks. A judge can be wrong too, so compare its scores with human judgments for some of the cases before trusting it. Every judging call also uses tokens.
+If the rubric explains each score with an example, the scores are more consistent. And if you ask for the reason first, you can check how the judge thinks. A judge can be wrong too. So before you trust it, compare its scores with those of people for some of the cases. Also remember that every call to the judge costs tokens.
 
-Run the eval every time the prompt, the model, or a parameter like effort changes, before the change reaches customers. A failure found in production goes into the set of cases so it doesn't happen again.
+Run the eval every time you change the prompt, the model, or a setting like effort, and do it before customers see the change. When you find a failure in production, add it to your cases, so it doesn't happen again.
 
 <Aside type="tip" title="If an AI agent does the work">
-- If an agent changes a prompt, ask it to run the eval for the old and new versions, then show the list of cases fixed and broken next to the percentages.
-- Run `git diff` on the test case file. The agent must not delete cases or loosen a grader just to raise the numbers.
+- If an agent changes a prompt, ask it to run the eval for the old and the new version. It should show you the list of cases that it fixed and broke, next to the percentages.
+- Run `git diff` on the file with the test cases. The agent must not delete cases or make a grader easier just to get better numbers.
 </Aside>
 
 ## Summary
 
-- A change to a prompt or model can fix one case while breaking another, and an eval shows that.
-- A set of cases holds inputs and the expected properties of the answer, because the text of a model's answer is rarely exactly the same.
-- A grader can be an exact match, a rule such as a required word or a forbidden pattern, or an LLM judge with a rubric for things rules can't measure.
-- Compare the old and new versions per case before shipping a change, and add failures from production to the set of cases.
+When you change a prompt or a model, you may fix one case and break another, and an eval shows you that. A set of cases holds inputs and what you expect from each answer, because the text of an answer is rarely exactly the same. A grader can be an exact match, or a rule such as a required word or a forbidden pattern. For things that rules can't measure, use an LLM judge with a rubric.
+
+Compare the old and the new version case by case before you ship a change, and add failures from production to your cases.
+
+---
+
+**Reviewer's Note:** The grader for `return-beans` is too easy to pass. Its pattern looks for `no` anywhere in the text, so it also accepts "know", "now", or "No problem, send them back!". Use whole words and check for what the answer must say, for example `/\b(cannot|can't)\b/i`. Test every grader with a wrong answer too, just as you do with normal tests.

@@ -7,13 +7,13 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-The Seduh return, shipping, and warranty policies live in a few internal documents that the model never read. So when someone asks whether a grinder that arrived broken can be returned, the model can only guess, and its guess can sound very convincing.
+In an open-book exam, you don't have to know everything. You just need to find the right page. RAG gives the model an open book. The rules of Seduh for returns, shipping, and warranty are in a few internal documents that the model has never read. So when someone asks whether they can return a grinder that arrived broken, the model can only guess, and its guess can sound very convincing.
 
 ## Chunks and vectors
 
-RAG (retrieval-augmented generation) fills that gap: find the relevant pieces of the documents, paste them in the prompt, then ask the model to answer from them. Documents are first split into small pieces called **chunks**, here one paragraph per chunk, and every chunk is turned into a vector. A real system uses an [embedding](../../how-it-works/embedding/) model. The module below only counts words (bag-of-words) so it can run without an API.
+RAG (retrieval-augmented generation) solves this. You find the pieces of the documents that matter, put them in the prompt, and ask the model to answer from them. First you split the documents into small pieces called **chunks**. Here, each paragraph is one chunk. Then you turn every chunk into a vector. A real system uses an [embedding](../../how-it-works/embedding/) model. The module below only counts words (bag-of-words), so it runs without an API.
 
-The picture below shows the whole flow, from documents to the model's answer.
+The picture below shows the whole way from the documents to the model's answer.
 
 ![The RAG flow](../../../assets/diagrams/rag-flow.svg)
 
@@ -105,11 +105,11 @@ warranty-1  An electric grinder has a 1-year warranty for machine defects. A war
 warranty-2  Burrs that become dull from normal use are not covered by the warranty.
 ```
 
-In production, the vector of every chunk is computed once and then stored, usually in a vector database, and only computed again when the document changes.
+In production, you compute the vector of every chunk once and store it, usually in a vector database. You only compute it again when the document changes.
 
 ## Fetching the nearest chunks
 
-The customer's question is turned into a vector the same way, compared with all the chunks using cosine similarity, and the three highest scores are taken.
+The customer's question becomes a vector in the same way. We compare it with all the chunks using cosine similarity, and take the three with the highest scores.
 
 ```js
 import { search } from './documents.mjs';
@@ -126,11 +126,11 @@ for (const c of search(question)) {
 0.134  warranty-1  An electric grinder has a 1-year warranty for machine defects. A warranty claim needs a proof of purchase.
 ```
 
-`returns-3` matches best because it holds grinder, damaged, and return. `warranty-1` is also fetched just because it mentions a grinder. An extra chunk like this is still safe, as long as the 7 day rule in `returns-1` comes along too.
+`returns-3` matches best because it has the words grinder, damaged, and return. We also get `warranty-1`, just because it mentions a grinder. An extra chunk like this does no harm, as long as the 7 day rule in `returns-1` is there too.
 
 ## Building the prompt
 
-The chosen chunks are wrapped in a `<documents>` tag with their ids, so the model can separate data from instructions and name its sources.
+We put the chosen chunks in a `<documents>` tag, each with its id. So the model can tell data from instructions, and it can name its sources.
 
 ```js
 import { search } from './documents.mjs';
@@ -170,7 +170,7 @@ If the answer is not in the documents, say you do not know and suggest contactin
 Question: My grinder arrived damaged. Can I return it?
 ```
 
-The instruction "only from the documents" keeps the model from filling gaps with general knowledge. The ids in square brackets make it easy for you to check each claim, and permission to answer "I don't know" reduces made-up answers (see [Hallucination](../../prompting/hallucination/)). This prompt is sent as a `user` message like in the chapter [Calling the API](../api-basics/).
+Because of the instruction "only from the documents", the model doesn't fill gaps with general knowledge. With the ids in square brackets, you can easily check each claim. And because the model may say "I don't know", it makes up fewer answers (see [Hallucination](../../prompting/hallucination/)). You send this prompt as a `user` message, as in the chapter [Calling the API](../api-basics/).
 
 ## When RAG misses
 
@@ -189,20 +189,22 @@ Keywords: mill, bought, faulty, want, give, back
 Results: []
 ```
 
-The meaning is exactly the same, but not one word matches, so the result is empty. A real embedding model understands that mill is close to grinder, though it can still miss. Two other failures are common too: a chunk that cuts a rule in the middle so its conditions are scattered, and stale documents because the index wasn't updated after a policy changed. In that last case, the model answers confidently from the old rule.
+The meaning is exactly the same, but not one word matches, so the result is empty. A real embedding model knows that a mill is close to a grinder, but it can still miss things. Two other problems are common too. Sometimes a chunk cuts a rule in the middle, so its conditions end up in different places. And sometimes the documents are old, because someone changed a policy but nobody updated the index. Then the model answers with confidence from the old rule.
 
-For a small number of documents, RAG can even be a burden. The context window of Opus 5.5 as of December 2026 is 1 million tokens, so the Seduh policies can be sent whole in every request, with prompt caching so the repeated part is cheaper (see [Cost and Security](../../quality/cost-security/)). RAG only pays off when there are too many documents to send them all.
+If you only have a few documents, RAG can even be a burden. As of December 2026, the context window of Opus 5.5 is 1 million tokens. So you can send all the Seduh policies in every request, and prompt caching makes the repeated part cheaper (see [Cost and Security](../../quality/cost-security/)). RAG only pays off when you have too many documents to send them all.
 
 <Aside type="tip" title="If an AI agent does the work">
-- Ask the agent to print the final prompt for one test question. Check that the chunks that went in are really relevant and that the "only from the documents" instruction was sent too.
-- Change one number in the source document, for example 7 days to 14 days, run the indexing again, then ask again. The answer must change with it.
-- Ask something that isn't in the documents, like the shop's opening hours. The right answer is: I don't know.
+- Ask the agent to print the final prompt for one test question. Check that the chunks in it really matter for the question, and that the "only from the documents" instruction is there too.
+- Change one number in the source document, for example 7 days to 14 days. Run the indexing again, then ask again. The answer must change too.
+- Ask something that isn't in the documents, like the opening hours of the shop. The right answer is: I don't know.
 </Aside>
 
 ## Summary
 
-- RAG fetches the relevant document chunks, pastes them in the prompt, and asks the model to answer only from them while naming its sources.
-- Chunks and the question are turned into vectors and compared with cosine similarity. In production, the vectors come from an embedding model.
-- Wrap every chunk in a tag with an id and let the model answer "I don't know".
-- Watch for chunks that cut a rule, retrieval that misses because of different wording, and stale documents.
-- If there are few documents, send them all and use prompt caching.
+RAG finds the chunks of your documents that matter, puts them in the prompt, and asks the model to answer only from them and to name its sources. The chunks and the question become vectors, and you compare them with cosine similarity. In production, the vectors come from an embedding model. Give every chunk a tag with an id, and let the model answer "I don't know".
+
+Watch out for chunks that cut a rule in two, for searches that miss because of different words, and for old documents. If you only have a few documents, send them all and use prompt caching.
+
+---
+
+**Reviewer's Note:** The text says that the chunks go in a `<documents>` tag, but the code gives each chunk its own `<document>` tag and has no outer tag. Both work. If other people can write to your documents, remember that a chunk can also contain text that looks like instructions (prompt injection).

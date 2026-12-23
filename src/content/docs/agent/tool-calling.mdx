@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-A customer asks the Seduh assistant, "Is Gayo 250 gram still available?" The stock number lives in the warehouse database, and the model has no access to it. With tool calling, the model can ask your code to check.
+Someone on the phone can't look in your storeroom, but they can ask you to look. The model is that person on the phone. A customer asks the Seduh assistant, "Is Gayo 250 gram still available?" The number is in the warehouse database, and the model can't get to it. With tool calling, the model can ask your code to check.
 
 ## Defining a tool
 
-A tool is made of a `name`, a `description`, and an `input_schema`, which is a JSON Schema for its input. The model never sees the code of your function. It decides when to call a tool only from the name and description, so write a description that says when the tool is used. Descriptions on each property, like the SKU format example below, are read too. With `strict: true`, the input from the model is guaranteed to match the schema, as long as the schema lists `required` and `additionalProperties: false`.
+A tool has a `name`, a `description`, and an `input_schema`, which is a JSON Schema for its input. The model never sees the code of your function. It only uses the name and the description to decide when to call a tool, so say in the description when to use it. The model also reads the description of each property, like the SKU example below. With `strict: true`, the input from the model always matches the schema, as long as the schema has `required` and `additionalProperties: false`.
 
 ```js title="tools.mjs"
 // Tool definition sent to the API
@@ -41,7 +41,7 @@ export function checkStock({ sku }) {
 
 ## One round of tool calling
 
-When it needs a tool, the model replies with a `tool_use` block and `stop_reason: 'tool_use'`. Your code saves that reply in full to the history, runs the function, then sends a `tool_result` block with the same `tool_use_id`. The fake model below is scripted to ask for `check_stock` once, so focus on the code around it.
+When the model needs a tool, it replies with a `tool_use` block and `stop_reason: 'tool_use'`. Your code adds the whole reply to the history and runs the function. Then it sends a `tool_result` block with the same `tool_use_id`. The fake model below follows a script and asks for `check_stock` once, so look at the code around it.
 
 ```js
 import { checkStock } from './tools.mjs';
@@ -109,11 +109,11 @@ if (response.stop_reason === 'tool_use') {
   text: Yes, we still have it. Only 12 bags of Gayo 250 gram are left.
 ```
 
-The model never touches the warehouse. It only writes the request `{"sku":"GAYO-250"}`, and the number 12 comes from `checkStock` in your code. The tool result is sent with the role `user`, because from the API's point of view everything that isn't the model's own writing comes from the user side. If the SKU isn't registered, `checkStock` returns an `error` object. The chapter [Agent Loop](../agent-loop/) marks a result like that with `is_error: true` so the model can fix its step.
+The model never touches the warehouse. It only writes the request `{"sku":"GAYO-250"}`, and the number 12 comes from `checkStock` in your code. You send the result of the tool with the role `user`. For the API, everything that the model didn't write itself comes from the user side. If the SKU isn't registered, `checkStock` returns an `error` object. The chapter [Agent Loop](../agent-loop/) marks a result like that with `is_error: true`, so the model can correct itself.
 
 ## A real request
 
-The version with the real API uses the same tool definition. The list of SKUs goes in `system` so the model knows which product codes are valid.
+The version with the real API uses the same tool definition. We put the list of SKUs in `system`, so the model knows which product codes exist.
 
 ```js title="stock.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -150,21 +150,24 @@ for (const b of response.content) {
 }
 ```
 
-The second request carries `tools` again and the whole history, including the thinking block from the first reply. If the model needs a tool more than once, the `if` above turns into a loop, and that is the topic of the chapter [Agent Loop](../agent-loop/).
+The second request sends `tools` again and the whole history, including the thinking block from the first reply. If the model needs tools more than once, the `if` above becomes a loop. That's the topic of the chapter [Agent Loop](../agent-loop/).
 
 <Aside type="caution">
-Forcing the model to call a tool with a `tool_choice` of type `any` or `tool` is rejected with a 400 error on Opus 5.5. The default is `auto`, so the model may answer directly without a tool. Write in the prompt when a tool must be used, then check that the reply really contains a `tool_use` block.
+On Opus 5.5, you can't force the model to call a tool. If you send a `tool_choice` of type `any` or `tool`, you get a 400 error. The default is `auto`, so the model may also answer directly, without a tool. Say in the prompt when it must use a tool, then check that the reply really has a `tool_use` block.
 </Aside>
 
 <Aside type="tip" title="If an AI agent does the work">
-- Read the `description` of every tool and check there is a sentence saying when the tool is called.
-- For tools with `strict: true`, check every `input_schema` has `required` and `additionalProperties: false`.
-- Call the handler of a tool that changes data directly with nonsense input, for example a quantity of `-3` or an SKU that doesn't exist. The handler must refuse, because a schema only guarantees the shape of the input, not that its contents make sense.
+- Read the `description` of every tool, and check that one sentence says when to call it.
+- If a tool has `strict: true`, check that every `input_schema` has `required` and `additionalProperties: false`.
+- Does a tool change data? Call its handler directly with nonsense, for example a quantity of `-3` or an SKU that doesn't exist. The handler must refuse. A schema only guarantees the form of the input, not that it makes sense.
 </Aside>
 
 ## Summary
 
-- A tool is defined with a `name`, `description`, and `input_schema`. The model picks a tool only from its name and description.
-- When it needs a tool, the model stops with `stop_reason: 'tool_use'` and a `tool_use` block holding an id and the input.
-- Your code saves the assistant reply in full, runs the function, then sends a `tool_result` with the same `tool_use_id` in a `user` message.
-- The model runs nothing itself. Checking that the input makes sense is still your code's job, especially for tools that change data.
+You define a tool with a `name`, a `description`, and an `input_schema`, and the model only uses the name and the description to choose one. When it needs a tool, it stops with `stop_reason: 'tool_use'` and a `tool_use` block that has an id and the input. Your code saves the whole reply of the assistant, runs the function, and sends a `tool_result` with the same `tool_use_id` in a `user` message.
+
+The model runs nothing itself. Your code still has to check that the input makes sense, especially for tools that change data.
+
+---
+
+**Reviewer's Note:** The check `sku in WAREHOUSE` has a small hole. In JavaScript, `in` also finds names that every object has, such as `toString`, so the "SKU" `toString` counts as registered. Use `Object.hasOwn(WAREHOUSE, sku)`. Look at `handler[b.name]` in the same way, because the name of the tool also comes from the model.

@@ -7,15 +7,15 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-A Seduh customer asks for a full guide to brewing V60, and the model needs half a minute to write the answer. Without streaming, all that time the customer only sees a spinning loading icon.
+In some restaurants, all the food comes at the end. In others, each dish comes as soon as it's ready, and the wait feels much shorter. Say a customer of Seduh asks for a full guide to brewing V60, and the model needs half a minute to write it. Without streaming, the customer sees a loading icon the whole time.
 
 ## Why stream
 
-With streaming, the API sends the answer piece by piece while the model writes it, so the first sentence shows up long before the last one is finished. For long answers, streaming is also safer. A connection that stays silent for a long time can be cut by the network, and the official SDK even refuses a non-streaming request with a large `max_tokens` that is expected to run longer than about 10 minutes. The rule of thumb: long input or output, or a large `max_tokens`, means use streaming.
+With streaming, the API sends the answer in pieces while the model writes it. So you see the first sentence long before the last one is finished. For long answers, streaming is also safer. If nothing moves on a connection for a long time, the network may cut it. The official SDK even refuses a request without streaming if `max_tokens` is large and the request would probably take longer than about 10 minutes. A simple rule: if the input or output is long, or `max_tokens` is large, use streaming.
 
 ## Event by event
 
-The stream comes in the Server-Sent Events (SSE) format. Each event has an `event:` line for its type and a `data:` line holding JSON, separated by a blank line. The program below reads a sample stream for a question about brewing water temperature. To keep it short, this sample has no thinking block. If the model thinks first, that block arrives earlier at `index` 0 and the answer text follows in the next block.
+The stream uses the Server-Sent Events (SSE) format. Each event has an `event:` line with its type and a `data:` line with JSON, and an empty line separates the events. The program below reads a sample stream for a question about the water temperature for coffee. To keep it short, this sample has no thinking block. If the model thinks first, that block comes earlier, at `index` 0, and the text of the answer follows in the next block.
 
 ```js
 // Example raw stream (abbreviated)
@@ -93,11 +93,11 @@ Text: About 90 to 94 degrees Celsius. If the water has just boiled, let it rest 
 stop_reason: end_turn, input: 31 tokens, output: 24 tokens
 ```
 
-The input tokens are already known from `message_start`, but `stop_reason` and the output tokens only arrive in `message_delta`, near the end. Events you don't need, like `ping`, can simply be skipped.
+You already know the input tokens from `message_start`. But `stop_reason` and the output tokens only come with `message_delta`, near the end. If you don't need an event, like `ping`, just skip it.
 
 ## The SDK helper
 
-In a real application you don't need to parse SSE yourself. `client.messages.stream()` handles the connection and assembles those events into a message.
+In a real application, you don't need to read SSE yourself. `client.messages.stream()` takes care of the connection and puts the events together into a message.
 
 ```js title="stream.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -125,11 +125,11 @@ try {
 }
 ```
 
-The `text` event hands over the text pieces one by one. `finalMessage()` waits for the stream to finish and returns the whole message, in the same shape as the result of `messages.create()`. A streamed request may use a large `max_tokens` like the 64000 here. If you only need the raw events, `messages.create()` with `stream: true` returns an async iterable that uses less memory because it doesn't assemble the final message.
+The `text` event gives you the pieces of text one by one. `finalMessage()` waits until the stream is finished and returns the whole message, in the same form as the result of `messages.create()`. With streaming, you may use a large `max_tokens`, like the 64000 here. If you only need the raw events, use `messages.create()` with `stream: true`. It returns an async iterable, and it uses less memory because it doesn't build the final message.
 
 ## Showing it in a UI
 
-When Opus 5.5 thinks first, its thinking content is empty by default, so from the customer's side the stream looks like a long pause before the first text. Show a "Thinking..." indicator until the first piece arrives. Once text is flowing, don't update the DOM for every piece. Collect it in a buffer first, then render at most every 100 ms. The arrival times in this simulation are made up, but the pattern is the same.
+When Opus 5.5 thinks first, its thinking block is empty by default. So for the customer, the stream looks like a long pause before the first text. Show a "Thinking..." message until the first piece arrives. Once the text is flowing, don't update the DOM for every piece. Collect the pieces in a buffer first, and render at most every 100 ms. We made up the arrival times in this example, but it works the same way in real life.
 
 ```js
 // Text chunks from the stream and their arrival time (ms since the request was sent)
@@ -177,21 +177,20 @@ console.log(`${chunks.length} chunks, ${renderCount} renders`);
 9 chunks, 4 renders
 ```
 
-Nine pieces only need four renders, and the rest of the buffer is sent on `message_stop`. For a Stop button, call `stream.abort()`.
+Nine pieces only need four renders, and `message_stop` sends whatever is still in the buffer. For a Stop button, call `stream.abort()`.
 
 <Aside type="caution">
-An error that appears after the stream has started is not retried by the SDK. In TypeScript it arrives as a generic `APIError`, even if the cause is a rate limit, so catch it yourself as in `stream.js`. Leave the text that was already shown, mark the answer as incomplete, and offer a retry button.
+If an error happens after the stream has started, the SDK doesn't try again. In TypeScript, you get it as a general `APIError`, even if the cause is a rate limit. So catch it yourself, as in `stream.js`. Leave the text that people can already see, mark the answer as incomplete, and offer a button to try again.
 </Aside>
 
 <Aside type="tip" title="If an AI agent does the work">
 - Run `grep -rn "max_tokens" src/` and check that every request with a large number uses `messages.stream`.
-- Check that `finalMessage()` is awaited inside a `try`, without being wrapped in a home-made `new Promise`.
-- Send one long question through the app. The thinking indicator should show first, then the text grows little by little.
+- Check that the code awaits `finalMessage()` inside a `try`, and that nobody put their own `new Promise` around it.
+- Send one long question through the app. First you should see the thinking message, then the text should grow little by little.
 </Aside>
 
 ## Summary
 
-- Streaming sends the answer piece by piece, so the first text shows up sooner and long requests don't hang with no data.
-- The order is `message_start`, then for each block `content_block_start`, deltas, and `content_block_stop`, closed by `message_delta` (holding `stop_reason` and the output tokens) and `message_stop`.
-- `client.messages.stream()` gives a `text` event for pieces of text and `finalMessage()` for the whole message.
-- In a UI, show a thinking indicator until the first text arrives, render through a buffer, and handle errors in the middle of a stream yourself.
+Streaming sends the answer in pieces, so the first text shows up sooner, and long requests don't sit there without any data. The order is `message_start`, then `content_block_start`, deltas, and `content_block_stop` for each block. At the end come `message_delta` (with `stop_reason` and the output tokens) and `message_stop`. `client.messages.stream()` gives you a `text` event for each piece and `finalMessage()` for the whole message.
+
+In a UI, show a thinking message until the first text arrives, and render through a buffer. And handle errors in the middle of a stream yourself.

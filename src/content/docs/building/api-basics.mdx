@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-The online shop Seduh wants to add an assistant that answers questions about coffee. Behind the chat box, every question leaves as one HTTP request holding JSON, and the answer comes back as JSON too.
+You write a letter, you put everything the other person needs to know in it, and a letter comes back. An API call works like that. The online shop Seduh wants an assistant that answers questions about coffee. Behind the chat box, every question goes out as one HTTP request with JSON in it, and the answer comes back as JSON too.
 
 ## The first request
 
-A request to the Messages API holds at least `model`, `max_tokens`, and `messages`. `messages` is a list of messages that each have a `role` (`user` or `assistant`) and `content`. Instructions that apply for the whole conversation, like the assistant's role and style, go in `system`.
+A request to the Messages API needs at least `model`, `max_tokens`, and `messages`. `messages` is a list, and each message has a `role` (`user` or `assistant`) and `content`. Some instructions apply to the whole conversation, like the role of the assistant and its style. Those go in `system`.
 
 ```js title="ask.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -31,7 +31,7 @@ for (const block of response.content) {
 }
 ```
 
-`new Anthropic()` takes its credentials from `ant auth login` or `ANTHROPIC_API_KEY` (see [Setup](../../getting-started/setup/)), so the key is never written in code. The number `max_tokens` limits all the output, including thinking tokens, so don't set it too low.
+`new Anthropic()` gets its credentials from `ant auth login` or `ANTHROPIC_API_KEY` (see [Setup](../../getting-started/setup/)), so you never write the key in your code. The number `max_tokens` limits all the output, and that includes the tokens for thinking. So don't set it too low.
 
 ## Reading the response
 
@@ -59,7 +59,7 @@ The response to the request above looks roughly like this:
 }
 ```
 
-Every block in `content` has a `type`. On Opus 5.5 thinking is always on and the model decides for itself how long to think, so a `thinking` block can come before `text`. Its contents are empty by default, but its tokens are still billed as output, which is why `output_tokens` reaches 214 for a two-sentence answer. The program below filters the `text` blocks and works out the cost at the Opus 5.5 prices as of December 2026: $4 per million input tokens and $20 per million output tokens.
+Every block in `content` has a `type`. On Opus 5.5, thinking is always on, and the model decides for itself how long to think. So you may get a `thinking` block before `text`. It's empty by default, but you still pay for its tokens as output. That's why `output_tokens` is 214 for an answer of two sentences. The program below picks out the `text` blocks and works out the cost. It uses the Opus 5.5 prices from December 2026: $4 per million input tokens and $20 per million output tokens.
 
 ```js
 // The example response above, as a JavaScript object
@@ -106,11 +106,11 @@ Output: 214 tokens = $0.004280
 Total : $0.004432, or $4.43 per 1,000 questions
 ```
 
-Output makes up almost all of the cost even though the answer is short. How to bring it down is covered in the chapter [Cost and Security](../../quality/cost-security/).
+Almost all of the cost comes from the output, even though the answer is short. The chapter [Cost and Security](../../quality/cost-security/) shows how to bring it down.
 
 ## Conversation history
 
-The API doesn't store conversations. Every request stands alone, so your application has to send the whole history again on every turn. The fake model below only knows what is in the `messages` sent to it, exactly like a real model.
+The API doesn't store conversations. It knows nothing about earlier requests, so your application has to send the whole history again on every turn. The fake model below only knows what's in the `messages` that you send, exactly like a real model.
 
 ```js
 // Fake model: only knows the messages that were sent to it.
@@ -141,11 +141,11 @@ Full history: For Gayo brewed with a V60, choose a medium-fine grind, roughly th
 Number of messages sent: 3
 ```
 
-In real code, save the model's answer to the history as `{ role: 'assistant', content: response.content }`. Send the blocks back as they are, including thinking blocks, because a changed history can make the request get rejected. A history that keeps growing also inflates the input tokens on every turn, as worked out in the chapter [Context Window](../../how-it-works/context-window/).
+In real code, add the model's answer to the history as `{ role: 'assistant', content: response.content }`. Send the blocks back exactly as you got them, also the thinking blocks. If you change the history, the API may refuse the request. A history that keeps growing also means more input tokens on every turn, as we worked out in the chapter [Context Window](../../how-it-works/context-window/).
 
 ## Check stop_reason first
 
-Before showing an answer, look at `stop_reason`. `end_turn` means the model finished normally, `max_tokens` means the answer was cut off at the limit, and `refusal` means the model declined, with the category in `stop_details`. The values `stop_sequence`, `tool_use`, and `pause_turn` only appear when you use stop sequences or tools (see [Tool Calling](../../agent/tool-calling/)).
+Before you show an answer, look at `stop_reason`. `end_turn` means that the model finished normally. `max_tokens` means that the answer was cut off at the limit. `refusal` means that the model said no, and you find the category in `stop_details`. You only see the values `stop_sequence`, `tool_use`, and `pause_turn` when you use stop sequences or tools (see [Tool Calling](../../agent/tool-calling/)).
 
 ```js
 const examples = [
@@ -179,11 +179,11 @@ refusal    [refused: cyber] Sorry, I cannot help with this request.
 tool_use   [tool_use not handled yet]
 ```
 
-Don't show a cut-off answer as if it were complete. Raise `max_tokens`, or use [streaming](../../building/streaming/) for long answers.
+Don't show an answer that was cut off as if it were complete. Raise `max_tokens`, or use [streaming](../../building/streaming/) for long answers.
 
 ## When a request fails
 
-In production you will meet 429 (`rate_limit_error`), when requests or tokens per minute pass the account limit or the monthly spend limit is reached, and 529 (`overloaded_error`), when the servers are full. The SDK retries both automatically, twice by default, so don't write your own retry loop. An error that still reaches your code means the attempts ran out. Catch it with the SDK's error classes, from the most specific to the general, and don't match on the message text.
+In production, you'll meet two errors. One is 429 (`rate_limit_error`): you sent more requests or tokens per minute than your account allows, or you reached the monthly spend limit. The other is 529 (`overloaded_error`): the servers are full. The SDK tries again automatically for both, twice by default, so don't write your own retry loop. If an error still reaches your code, all the tries have failed. Catch it with the error classes of the SDK, the most specific ones first, and don't compare the text of the message.
 
 ```js title="safe.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -213,19 +213,18 @@ try {
 ```
 
 <Aside type="caution">
-Old code samples often send `temperature`, `top_p`, `top_k`, or fill in the start of the assistant's answer (prefill). Opus 5.5 rejects all of them with a 400 error (see [Choosing the Next Token](../../how-it-works/token-prediction/)). The depth of thinking is set through `output_config: { effort: 'low' }` up to `'max'`, while the shape of the answer is set through instructions in the prompt.
+Old code samples often send `temperature`, `top_p`, `top_k`, or write the start of the assistant's answer themselves (prefill). Opus 5.5 refuses all of them with a 400 error (see [Choosing the Next Token](../../how-it-works/token-prediction/)). To set how deeply the model thinks, use `output_config: { effort: 'low' }` up to `'max'`. To control what the answer looks like, use instructions in the prompt.
 </Aside>
 
 <Aside type="tip" title="If an AI agent does the work">
-- Look for a home-made retry loop around `messages.create`, for example a `for` or `while` with `setTimeout`. Remove it, and set the number of attempts through `maxRetries`.
-- Check that the model string is the exact ID from the docs, with no date suffix.
+- Look for a retry loop around `messages.create`, for example a `for` or `while` with `setTimeout`. Remove it, and set the number of tries with `maxRetries`.
+- Check that the model string is the exact ID from the docs, without a date at the end.
 - Look for `content[0].text`. The first block may be `thinking`, so replace it with a filter on `type === 'text'`.
-- Make sure there is a `stop_reason` check before the answer text is used.
+- Make sure that the code checks `stop_reason` before it uses the text of the answer.
 </Aside>
 
 ## Summary
 
-- A request holds `model`, `max_tokens`, `messages`, and optionally `system`. The SDK reads credentials from the environment, so the key is never in code.
-- `content` is an array of blocks. Get the text by filtering `type === 'text'`, and remember that thinking tokens are billed as output.
-- The API remembers nothing, so every turn sends the whole history again, including `response.content` as it is.
-- Check `stop_reason` before using the answer. The SDK already retries errors 429 and 529, and the rest you catch with its error classes.
+A request has `model`, `max_tokens`, `messages`, and sometimes `system`. The SDK reads your credentials from the environment, so the key is never in the code. `content` is an array of blocks. To get the text, filter on `type === 'text'`, and remember that you pay for thinking tokens as output. The API remembers nothing, so every turn sends the whole history again, with `response.content` exactly as it was.
+
+Check `stop_reason` before you use the answer. The SDK already tries again on errors 429 and 529, and you catch the rest with its error classes.

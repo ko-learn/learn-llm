@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-A chatbot that worked fine suddenly forgets the order number you gave at the start of the conversation. Often the cause is the context window, the limit on how many tokens a model can read in one request, and how the application works around that limit.
+Think of a desk. Only so many papers fit on it, and when you add new ones, the old ones fall off. The context window is the model's desk: a limit on how many tokens it can read in one request. That's why a chatbot that worked fine suddenly forgets the order number you gave at the start. Often the cause is this limit, and the way the application deals with it.
 
 ## Everything counts
 
-The context window holds everything sent in one request: the system prompt, the tool definitions, the conversation history, and the documents you attach, plus the output the model is writing. The example model accepts up to 1 million tokens, with at most 128 thousand tokens of output. That sounds roomy, until you count what goes in:
+The context window holds everything in one request: the system prompt, the tool definitions, the conversation history, the documents that you attach, and also the output that the model is writing. The example model accepts up to 1 million tokens, with at most 128 thousand tokens of output. That sounds like a lot, until you count what goes in:
 
 ```js
 const contextWindow = 1_000_000;
@@ -45,11 +45,11 @@ total                        776,000
 remaining space: 224,000 tokens
 ```
 
-It still fits, but ten more contracts are enough to pass the limit. A request whose input is too long is refused right away with a 400 error whose message mentions `prompt is too long`. If the input fits but the remaining room runs out while the model is writing, the answer is cut off with a `stop_reason` of `model_context_window_exceeded`.
+It still fits, but with ten more contracts you'd go over the limit. If the input is too long, the API refuses the request right away with a 400 error, and the message says `prompt is too long`. What if the input fits, but the space runs out while the model is writing? Then the answer is cut off, with a `stop_reason` of `model_context_window_exceeded`.
 
 ## The API doesn't store conversations
 
-By default, the Messages API remembers nothing between two calls. A chat app looks like it remembers because every time you reply, it sends the system prompt and the whole history again, plus your new message. As a result, the input grows on every turn, and all of it is billed again.
+By default, the Messages API remembers nothing between two calls. A chat app only looks as if it remembers. Every time you reply, it sends the system prompt and the whole history again, together with your new message. So the input grows on every turn, and you pay for all of it again.
 
 ```js
 const systemPrompt = 500;
@@ -82,11 +82,11 @@ turn 5: input 2180 tokens
 total billed input: 6685 tokens
 ```
 
-The last message is only 35 tokens, but the input on the fifth turn is already 2180 tokens. If a big document sits at the start of the conversation, that document is paid for on every turn too.
+The last message is only 35 tokens, but the input on the fifth turn is already 2180 tokens. If there's a big document at the start of the conversation, you pay for that document on every turn too.
 
 ## Trimming old history
 
-The simplest way to keep it fitting: take messages from the newest, going backward as long as the total tokens stay under the budget. This program estimates tokens by dividing the number of characters by 4. That is only a rough estimate, because the real count comes from the model's tokenizer, for example through `countTokens` in the chapter [Tokens](../token/).
+Here's the simplest way to make it fit. Start with the newest message and go backward, and keep messages as long as the total stays under your budget. This program estimates the tokens: it divides the number of characters by 4. That's only a rough guess. The real count comes from the model's tokenizer, for example through `countTokens` in the chapter [Tokens](../token/).
 
 ```js
 // Rough estimate: about 4 characters per token.
@@ -133,21 +133,24 @@ assistant ~19  The address has been changed. The package is expected to arrive o
 user      ~17  If I am not at the office on Thursday, what happens to the package?
 ```
 
-The assistant message asking for the full address would actually still fit, but it is dropped too because the first message sent has to come from the `user`. A more serious problem: the order number 88123 is gone, so the model no longer knows which order is being discussed. An important fact like that should be kept somewhere that isn't trimmed, for example the system prompt, or old messages should be replaced with a short summary.
+The assistant message that asks for the full address would still fit. But we drop it too, because the first message has to come from the `user`. There's a more serious problem: the order number 88123 is gone, so the model no longer knows which order you're talking about. Keep an important fact like that in a place that you don't trim, for example the system prompt. Or replace the old messages with a short summary.
 
 ## Length has a price
 
-At the Opus 5.5 input price of $4 per million tokens, ten questions about a 600 thousand token document mean 6 million input tokens, about $24, not counting output. If the same document is used many times, [prompt caching](../../quality/cost-security/) can cut that cost. Long input is also slower, because the model has to read all of it before the first token of the answer appears.
+The input price of Opus 5.5 is $4 per million tokens. Ten questions about a document of 600 thousand tokens are 6 million input tokens, so about $24, and that's without the output. If you use the same document many times, [prompt caching](../../quality/cost-security/) can lower that cost. Long input is also slower, because the model has to read all of it before you see the first token of the answer.
 
-Quality matters too. For long input, put the documents at the top and your instructions or question at the end, and write the important instructions clearly. An instruction tucked into the middle of a long document is easier to miss. If a conversation really has to be long, the model API has a compaction feature (still beta) that summarizes old context on the server side.
+Quality matters too. For long input, put the documents at the top and your instructions or question at the end, and write the important instructions clearly. The model misses an instruction more easily when it's hidden in the middle of a long document. If a conversation really has to be long, the model API has a feature called compaction (still beta), which summarizes old context on the server.
 
 <Aside type="tip" title="If an AI agent does the work">
-When an agent builds a chat feature, open the line that builds the `messages` array before `messages.create` and make sure there is trimming based on a token budget. Also check that the first message after trimming always has the `role` `user`, and that important facts like an order number are kept in the system prompt, not only in old messages.
+When an agent builds a chat feature, open the line that builds the `messages` array before `messages.create`. Make sure that the code trims the history with a token budget. Also check that the first message after trimming always has the `role` `user`. And check that important facts, like an order number, are in the system prompt and not only in old messages.
 </Aside>
 
 ## Summary
 
-- The context window holds the system prompt, tool definitions, history, documents, and output. The example model accepts up to 1 million tokens.
-- By default the Messages API doesn't store conversations, so the history is sent and billed again on every turn.
-- Trim history starting from the oldest message, make sure the first message is from the `user`, and keep important facts somewhere they won't be thrown away.
-- Long input is more expensive and slower. Put documents at the top and clear instructions at the end.
+The context window holds the system prompt, tool definitions, history, documents, and output. The example model accepts up to 1 million tokens. By default, the Messages API doesn't store conversations, so you send the history again on every turn, and you pay for it again.
+
+When you trim the history, start with the oldest message, make sure the first message is from the `user`, and keep important facts in a safe place. Long input is slower and more expensive. Put documents at the top and clear instructions at the end.
+
+---
+
+**Reviewer's Note:** Two things to know before you use this trimming in a real app. First, prompt caching only works while the start of the request stays the same. If you drop the oldest message on every turn, the cache stops helping, so it's better to trim a big part once in a while. Second, if your app uses tools, never keep a tool result without the tool call that belongs to it, because the API refuses that request.

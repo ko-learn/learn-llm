@@ -5,13 +5,13 @@ sidebar:
   order: 1
 ---
 
-You paste a long email from a client into a chat app, type `summarize in three points`, and a few seconds later the summary appears. Behind the scenes, a large language model (LLM) does one thing over and over: it guesses the next piece of text.
+Your phone suggests the next word while you type a message. A large language model (LLM) is that idea on a huge scale. You paste a long email from a client into a chat app, type `summarize in three points`, and a few seconds later you have the summary. Behind the scenes, the LLM does one thing over and over: it guesses the next piece of text.
 
 ## Guessing the next word
 
-An LLM is trained on a huge amount of text: web pages, books, documentation, and program code. During training, the model sees a piece of text, guesses what comes next, then adjusts the numbers inside it (the parameters) every time the guess is off.
+An LLM learns from a huge amount of text: web pages, books, documentation, and program code. During training, the model sees a piece of text and guesses what comes next. Every time the guess is off, it adjusts the numbers inside it (the parameters).
 
-The program below imitates that idea on a tiny scale. It is a toy: it only counts which word most often follows the previous word. A real LLM uses a neural network with billions of parameters and looks at all the earlier text, not just the last word.
+The program below copies that idea in a very small form. It's a toy. It only counts which word most often follows the previous word. A real LLM uses a neural network with billions of parameters, and it looks at all the text before, not just the last word.
 
 ```js
 // Toy autocomplete: guesses the next word from word pairs (bigram).
@@ -59,31 +59,30 @@ pulled tea is served at cafe sari
 milk coffee is served at cafe sari
 ```
 
-The guess for `pulled` matches the data. For `milk`, the result is `milk coffee is served at cafe sari`, even though in the training data milk coffee is only sold at Budi's cafe. `sari` wins because it appears twice after `cafe`, while `budi` appears only once. The sentence is fluent, confident, and wrong. A real LLM is far smarter, but the root is similar: the model builds text that sounds plausible, and no step checks whether it is true.
+The guess for `pulled` matches the data. For `milk`, the result is `milk coffee is served at cafe sari`, but in the training data only Budi's cafe sells milk coffee. `sari` wins because it appears twice after `cafe`, and `budi` appears only once. The sentence is fluent, confident, and wrong. A real LLM is far smarter, but the cause is similar. The model builds text that sounds right, and at no point does it check whether the text is true.
 
 ## From text guesser to assistant
 
-The result of that training is called a base model. It is good at continuing text, but doesn't necessarily answer: given `Question: how much is shipping to Bandung?`, it may write three more questions instead, because on the internet lists of questions often appear in a row.
+What you get from that training is called a base model. It's good at continuing text, but it doesn't always answer. If you give it `Question: how much is shipping to Bandung?`, it may write three more questions, because on the internet you often see lists of questions.
 
-To be useful as an assistant, the model is trained again with example conversations and human feedback about which answers are more helpful, honest, and safe. This stage is where the model learns to follow instructions and refuse dangerous requests. The engine stays the same, guessing the next token, and the chapters [Tokens](../../how-it-works/token/) and [Choosing the Next Token](../../how-it-works/token-prediction/) take it apart in more detail.
+To make it a useful assistant, people train the model again. They use example conversations, and human feedback about which answers are more helpful, honest, and safe. In this stage, the model learns to follow instructions and to refuse dangerous requests. The engine stays the same: it still guesses the next token. The chapters [Tokens](../../how-it-works/token/) and [Choosing the Next Token](../../how-it-works/token-prediction/) take it apart in more detail.
 
 ## What to expect and what not to
 
-LLMs are strong at language work: summarizing, translating, rewriting, pulling data out of free text, explaining code, and writing program drafts. Their limits are worth remembering from the start.
+LLMs are strong at work with language. They summarize, translate, rewrite, pull data out of free text, explain code, and write first versions of programs. You should also know their limits from the start.
 
-- Its knowledge stops at the training data. The model in this site's examples has a knowledge cutoff of June 2026. Today's exchange rate or your warehouse stock is only known to it if you give it, or if it gets a tool like web search.
-- It can be wrong in a confident tone, exactly like the toy above. The chapter [Hallucination](../../prompting/hallucination/) covers how to reduce that risk.
-- Through the API, the model doesn't remember earlier calls. A chat app looks like it remembers because it sends the whole conversation again every time you reply, and the chapter [Context Window](../../how-it-works/context-window/) explains the effect.
+- Its knowledge stops at the training data. The model in this site's examples has a knowledge cutoff of June 2026. It only knows today's exchange rate or the stock in your warehouse if you tell it, or if it gets a tool like web search.
+- It can be wrong and still sound confident, exactly like the toy above. The chapter [Hallucination](../../prompting/hallucination/) shows how to lower that risk.
+- Through the API, the model doesn't remember earlier calls. A chat app only looks as if it remembers, because it sends the whole conversation again every time you reply. The chapter [Context Window](../../how-it-works/context-window/) explains what that means for you.
 
 ## Chat, API, and coding agents
 
-The most familiar way to use an LLM is a chat app like ChatGPT or Gemini. The second way is through an API: your program sends a request with a model name and messages, then handles the answer. The cost is counted per token, and from here you can build your own features, for example an automatic reply to reviews on an online shop.
+Most people know LLMs from a chat app like ChatGPT or Gemini. The second way is an API: your program sends a request with a model name and messages, then does something with the answer. You pay per token. With an API, you can build your own features, for example automatic replies to reviews in an online shop.
 
-The third way is through a coding agent, which runs in a terminal or editor, reads your project files, runs commands, and changes code. Behind it, the agent calls the model API again and again in a loop until the task is done. This site focuses on the last two ways.
+The third way is a coding agent. It runs in a terminal or editor, reads the files of your project, runs commands, and changes code. Behind the scenes, the agent calls the model API again and again in a loop until the task is done. This site is mostly about the last two ways.
 
 ## Summary
 
-- An LLM is trained to guess the next token from a huge amount of text, then trained again to follow instructions and be useful as an assistant.
-- A fluent answer isn't necessarily correct, because the model has no built-in step to check facts.
-- Without tools, its knowledge stops at the knowledge cutoff, and through the API it doesn't remember earlier calls.
-- Chat apps, APIs, and coding agents use the same model in different ways. This site covers the last two.
+An LLM first learns to guess the next token from a huge amount of text. Then it's trained again, so it follows instructions and helps you as an assistant. A fluent answer can still be wrong, because the model has no built-in step to check facts. Without tools, its knowledge stops at the knowledge cutoff, and through the API it doesn't remember earlier calls.
+
+Chat apps, APIs, and coding agents use the same model in different ways. This site covers the last two.

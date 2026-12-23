@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Most examples on this site only need Node.js and one empty folder. Access to the model API is only used when you call a real model.
+Before you cook, you put the pans on the table. You don't need many here. Most examples on this site only need Node.js and one empty folder. You only need access to the model API when you call a real model.
 
 ## Node.js and a practice folder
 
@@ -18,7 +18,7 @@ mkdir practice-llm
 cd practice-llm
 ```
 
-Save the examples with the extension `.mjs`, so Node always reads them as ES modules and `import` works right away. This first file checks the Node version:
+Save the examples with the extension `.mjs`. Then Node always reads them as ES modules, and `import` works right away. This first file checks your Node version:
 
 ```js title="check.mjs"
 const major = Number(process.versions.node.split('.')[0]);
@@ -34,11 +34,11 @@ node check.mjs
 Node.js v24.18.0: ok
 ```
 
-The version number on your computer may differ. What matters is the word `ok` at the end.
+The version number on your computer may be different. You just need to see the word `ok` at the end.
 
 ## Logging in to the model API
 
-To call a model from code, install its official SDK. The command `npm pkg set type=module` makes `.js` files in this folder be read as ES modules too, because the API examples in later chapters have names like `ask.js`.
+To call a model from code, install its official SDK. After `npm pkg set type=module`, Node reads `.js` files in this folder as ES modules too. We need that, because the API examples in later chapters have names like `ask.js`.
 
 ```bash title="Terminal"
 npm init -y
@@ -46,16 +46,16 @@ npm pkg set type=module
 npm install @anthropic-ai/sdk
 ```
 
-The most practical way to log in on your own computer is through the `ant` CLI made by Anthropic. On macOS, install it with `brew install anthropics/tap/ant`. Instructions for other systems are in the CLI documentation.
+On your own computer, the easiest way to log in is the `ant` CLI from Anthropic. On macOS, install it with `brew install anthropics/tap/ant`. For other systems, see the CLI documentation.
 
 ```bash title="Terminal"
 ant auth login
 ant auth status
 ```
 
-`ant auth login` opens a browser. There you sign in to your Console account, which is separate from your chat app account, then choose an organization and a workspace. You don't need to store an API key, because `new Anthropic()` automatically uses this login. The login expires after a few weeks. If requests start being refused because of authentication, log in again.
+`ant auth login` opens a browser. There you sign in to your Console account, which is separate from your chat app account, and choose an organization and a workspace. You don't need to store an API key, because `new Anthropic()` uses this login automatically. The login expires after a few weeks. If your requests start to fail because of authentication, log in again.
 
-The second option is an API key. Create a key in the Console, then keep it in the environment variable `ANTHROPIC_API_KEY`, which the SDK reads automatically. The command below only applies to the terminal window that is open right now.
+The second way is an API key. Create a key in the Console, then put it in the environment variable `ANTHROPIC_API_KEY`. The SDK reads it automatically. The command below only works for the terminal window that's open right now.
 
 ```bash title="macOS and Linux"
 export ANTHROPIC_API_KEY="sk-ant-..."
@@ -66,12 +66,12 @@ $env:ANTHROPIC_API_KEY = "sk-ant-..."
 ```
 
 <Aside type="caution">
-If `ANTHROPIC_API_KEY` is set, the SDK and `ant` use it before the login from `ant auth login`. An old key left in the terminal can make requests fail with a 401 error even though your login is still valid. `ant auth status` shows which credentials are in use.
+If you set `ANTHROPIC_API_KEY`, the SDK and `ant` use it before the login from `ant auth login`. So if there's still an old key in the terminal, requests can fail with a 401 error, even though your login works. `ant auth status` shows which credentials are in use.
 </Aside>
 
 ## Keep the key in .env
 
-A key written in code easily leaks through a commit and a push to GitHub. Put it in a `.env` file, then list that file in `.gitignore`.
+A key in your code leaks easily. One commit and one push to GitHub are enough. Put it in a `.env` file, then list that file in `.gitignore`.
 
 ```dotenv title=".env"
 ANTHROPIC_API_KEY=sk-ant-fill-in-your-key
@@ -82,7 +82,7 @@ ANTHROPIC_API_KEY=sk-ant-fill-in-your-key
 node_modules/
 ```
 
-Now `check.mjs` also checks the key. It deliberately doesn't print the contents, only whether it is there:
+Now `check.mjs` also checks the key. It never prints the key itself, only whether it's there:
 
 ```js title="check.mjs"
 const major = Number(process.versions.node.split('.')[0]);
@@ -102,9 +102,9 @@ Node.js v24.18.0: ok
 ANTHROPIC_API_KEY: is set
 ```
 
-The flag `--env-file=.env` loads the contents of `.env` into `process.env` before the program runs, so the SDK finds the key without you writing it in code. A variable that is already set in the terminal still wins over the file. Someone who uses `ant auth login` and has no `.env` will see `is not set`, and that is normal.
+The flag `--env-file=.env` loads the contents of `.env` into `process.env` before the program starts. So the SDK finds the key, and you don't have to write it in your code. If a variable is already set in the terminal, it wins over the file. Do you use `ant auth login` and have no `.env`? Then you'll see `is not set`, and that's normal.
 
-Before the first commit, make sure Git really ignores `.env`:
+Before the first commit, make sure that Git really ignores `.env`:
 
 ```bash
 git init -q
@@ -118,21 +118,20 @@ git status --short
 ?? check.mjs
 ```
 
-The first line points to the `.gitignore` rule that catches `.env`, and the file doesn't appear in the list of new files.
+The first line shows the rule in `.gitignore` that catches `.env`. And the file isn't in the list of new files.
 
 ## Cost and spending limits
 
-API use is paid per token from credit in the Console, separate from a chat app subscription, and prices between models can differ a lot. As of December 2026, the example model costs $4 per million input tokens and $20 per million output tokens, while its small model costs only $0.10 and $0.50 for prompts up to 100 thousand tokens. A program stuck in a loop, or one that sends a big document over and over, can drain your balance quickly.
+You pay for the API per token, with credit from the Console. That's separate from a subscription to a chat app, and prices can be very different from model to model. As of December 2026, the example model costs $4 per million input tokens and $20 per million output tokens. Its small model costs only $0.10 and $0.50 for prompts up to 100 thousand tokens. A program that's stuck in a loop, or one that sends a big document over and over, can use up your credit quickly.
 
-Set a spend limit in the Console before experimenting, for example on a practice workspace. Once the limit is reached, the next requests are refused, so a bug in your code never gets the chance to turn into a big bill.
+Set a spend limit in the Console before you experiment, for example on a practice workspace. When you reach the limit, the API refuses the next requests. So a bug in your code can't turn into a big bill.
 
 <Aside type="tip" title="If an AI agent does the work">
-When a coding agent sets up a project that calls the API, run `git check-ignore -v .env` and make sure the result names a line in `.gitignore`. Also run `git grep -n --untracked "sk-ant-"`, which must find nothing. Finally, look for the line `new Anthropic(` and make sure there is no `apiKey` holding the text of a key in it.
+When a coding agent sets up a project that calls the API, run `git check-ignore -v .env` and make sure that the result names a line in `.gitignore`. Also run `git grep -n --untracked "sk-ant-"`, which must find nothing. Then look for the line `new Anthropic(` and make sure that there's no `apiKey` in it with the text of a key.
 </Aside>
 
 ## Summary
 
-- The examples on this site need Node.js 22 or newer, and `.mjs` files are read as ES modules right away.
-- For the API, install `@anthropic-ai/sdk`, then log in with `ant auth login`, or use `ANTHROPIC_API_KEY` if you need a key.
-- Keep the key in `.env`, which is listed in `.gitignore` and loaded through `node --env-file=.env`. Never write it in code.
-- Set a spend limit in the Console before you start experimenting.
+The examples on this site need Node.js 22 or newer, and Node reads `.mjs` files as ES modules right away. For the API, install `@anthropic-ai/sdk`, then log in with `ant auth login`, or use `ANTHROPIC_API_KEY` if you need a key.
+
+Never write a key in your code. Keep it in `.env`, list that file in `.gitignore`, and load it with `node --env-file=.env`. And set a spend limit in the Console before you start to experiment.

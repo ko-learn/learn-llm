@@ -7,15 +7,15 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-In RAG, documents are split into pieces, each piece is turned into an embedding, and the ones most relevant to the question are fetched. How you cut sounds like a small detail, but it often decides the quality of the whole system.
+Cut a pizza well, and everyone gets a nice slice. Cut it badly, and one person gets only the crust. In RAG, you split documents into pieces, turn each piece into an embedding, and fetch the ones that fit the question best. The way you cut sounds like a small detail, but it often decides how good the whole system is.
 
 ## Why cut at all
 
-A model has a context limit, and putting a whole document in for every question is expensive and carries a lot that isn't relevant. Embeddings also work best on pieces of text that focus on one topic. A ten-page document in one embedding only gives a blurry meaning.
+Why cut at all? A model has a context limit. If you put a whole document in for every question, it's expensive, and most of it has nothing to do with the question. Embeddings also work best with text about one topic. If you squeeze a ten-page document into one embedding, its meaning gets blurry.
 
 ## Fixed pieces with overlap
 
-The simplest way is to cut by number of characters, with a little overlap so a sentence that is split at the boundary still appears whole in one of the pieces.
+The simplest way is to cut after a fixed number of characters, with a little overlap. If a sentence is split at the border, the overlap gives it a chance to appear whole in one of the pieces.
 
 ```js
 function chunkFixed(text, size, overlap) {
@@ -37,11 +37,11 @@ for (const c of chunkFixed(text, 40, 10)) console.log(JSON.stringify(c));
 " 2 to 4 days."
 ```
 
-The first sentence is cut in the middle, and the ten-character overlap leaves a little context in the next piece. Blind cutting like this is fast, but pieces that end in the middle of a word or sentence lower the quality of search.
+The first sentence is cut in the middle, and the overlap of ten characters keeps a little context in the next piece. Cutting blindly like this is fast. But pieces that end in the middle of a word or a sentence make your search results worse.
 
 ## Cut by structure
 
-A better way respects the structure of the document: split at paragraph or heading boundaries, then merge until the size is close to the target.
+It's better to follow the structure of the document. Split it at paragraphs or headings, then join the pieces until they're close to the size you want.
 
 ![Flow of chunking a document](../../../assets/diagrams/chunk-flow.svg)
 
@@ -77,23 +77,26 @@ for (const c of chunkByParagraph(doc, 90)) console.log(JSON.stringify(c));
 "Regular shipping takes 2 to 4 days.\n\nExpress shipping arrives the same day."
 ```
 
-The two topics separate cleanly: refunds in one piece, shipping in another. Every piece covers one thing, so its embedding is sharper and the search results are more accurate.
+Now the two topics are cleanly separate: refunds in one piece, shipping in the other. Every piece is about one thing, so its embedding is sharper, and you get better search results.
 
 ## Choosing a size
 
-There is no size that is right for everything. Small pieces, a few sentences, give precise search but lose context. Large pieces keep context but mix topics. A common starting point is a few hundred tokens with ten to twenty percent overlap, then adjust based on evaluation with real questions.
+No size is right for everything. Small pieces of a few sentences give you a precise search, but you lose context. Large pieces keep the context, but they mix topics. Many people start with a few hundred tokens and ten to twenty percent overlap. Then they test with real questions and adjust.
 
 ## Keep metadata
 
-Keep the source, the section title, and the position with each piece. That metadata lets an answer name where it came from, and helps filter searches, for example only the latest version of a document.
+With each piece, also store the source, the title of the section, and the position. With this metadata, an answer can say where it comes from. You can also filter your search, for example to use only the latest version of a document.
 
 <Aside type="tip" title="If an AI agent does the work">
-Ask the agent to print a few of the pieces and read them itself. A piece that ends mid-sentence or mixes two topics is a sign the chunking needs fixing before touching any other part of the RAG.
+Ask the agent to print a few of the pieces, and read them yourself. Does a piece end in the middle of a sentence, or mix two topics? Then fix the chunking before you touch any other part of the RAG.
 </Aside>
 
 ## Summary
 
-- Cutting documents makes embeddings focused and saves context.
-- Fixed pieces with overlap are simple but often cut mid-sentence.
-- Cutting by paragraph or heading keeps one topic per piece.
-- Start from a few hundred tokens, keep metadata, and adjust with evaluation.
+When you cut documents, each embedding is about one thing, and you save context. Fixed pieces with overlap are simple, but they often cut a sentence in the middle. If you cut at paragraphs or headings, you get one topic per piece.
+
+Start with a few hundred tokens, keep the metadata, and test with real questions to adjust the size.
+
+---
+
+**Reviewer's Note:** `chunkByParagraph` never cuts a paragraph. So if one paragraph is longer than `maxChars`, you get a piece that's too big. In real code, split a long paragraph again, for example by sentence. Also note that both functions count characters, but the limit of an embedding model is in tokens.

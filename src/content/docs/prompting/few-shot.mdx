@@ -7,15 +7,15 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Describing the format you want in words is often not precise enough. One or two examples are often clearer than a paragraph of explanation. Giving examples inside the prompt is called few-shot, and it is one of the cheapest and most effective prompting techniques.
+Try to explain in words how to tie your shoes. Now show it once. Showing is much easier, and it's the same with a model. Often, words aren't precise enough to describe the format you want, and one or two examples are clearer than a whole paragraph. When you put examples in the prompt, it's called few-shot. It's one of the cheapest prompting techniques, and one of the most effective.
 
 ## Zero-shot and few-shot
 
-A zero-shot prompt only holds an instruction: "Classify the sentiment of this review". The model guesses the format of its answer by itself, so it can be a long sentence, one word, or an explanation. A few-shot prompt adds a few example pairs, so the model sees the shape of the answer you expect.
+A zero-shot prompt only has an instruction: "Classify the sentiment of this review". The model has to guess the format of its answer, so you may get a long sentence, one word, or an explanation. A few-shot prompt adds a few pairs of examples, so the model sees what kind of answer you expect.
 
 ## Building a few-shot prompt
 
-Here is how to assemble a prompt from a list of examples. It is pure text assembly, so you can try it without an API key.
+Here's how to build a prompt from a list of examples. The code only puts text together, so you can try it without an API key.
 
 ```js
 const examples = [
@@ -50,31 +50,30 @@ Review: Item as described, great
 Sentiment:
 ```
 
-The prompt ends with an empty `Sentiment:`, so the model naturally continues with one word, following the pattern of the examples. The instruction "answer with one word only" and the examples back each other up.
+The prompt ends with an empty `Sentiment:`, so it's natural for the model to go on with one word, as in the examples. The instruction "answer with one word only" and the examples support each other.
 
 ## Choosing good examples
 
-The quality of the examples decides the result. A few guidelines. Cover every possible answer class, including hard ones like neutral. Use examples that look like real cases, not made-up ones that are too tidy. Keep the format identical across all examples, because the model copies down to the punctuation. And keep a balance: if three of four examples are labeled positive, the model leans toward guessing positive.
+Your result is only as good as your examples. Here are a few tips. Cover every possible answer, also the hard ones like neutral. Use examples that look like real cases, not made-up ones that are too clean. Use exactly the same format in all examples, because the model copies everything, even the punctuation. And keep a balance. If three of your four examples are positive, the model will guess positive too often.
 
 ## Order and number
 
-The order of the examples can affect the result, with the last example tending to have the most influence. Shuffle the order or make sure the last example isn't the class that happens to dominate. Two to five examples are usually enough. More of them use up tokens and rarely add much, so measure before adding.
+The order of the examples can change the result, and the last example often counts the most. Mix the order, or make sure that the last example isn't from the class that you already have the most of. Two to five examples are usually enough. More examples cost more tokens and rarely help much, so measure before you add any.
 
 ## Testing with evaluation
 
-Don't judge a prompt from one or two tries. Prepare a set of inputs with the right answers, run the prompt on all of them, and count the percentage correct. Comparing two versions of a prompt on the same set shows which one is really better, not just which one feels better.
+Don't judge a prompt after one or two tries. Prepare a set of inputs with the right answers, run the prompt on all of them, and count how many are correct. If you compare two versions of a prompt on the same set, you'll see which one is really better, and not just which one feels better.
 
 ## The limits
 
-Few-shot doesn't solve everything. For tasks that need layered reasoning or new knowledge, examples alone aren't enough. And a bad example is more dangerous than no example, because the model faithfully copies its mistakes.
+Few-shot doesn't solve everything. If a task needs many steps of thinking, or knowledge that the model doesn't have, examples alone aren't enough. And a bad example is worse than none, because the model copies its mistakes too.
 
 <Aside type="tip" title="If an AI agent does the work">
-Check the examples in a prompt an agent wrote: are the labels balanced, is the format consistent, and is there an example for the hard cases. Ask it to run the prompt on a small test set and report the accuracy.
+Check the examples in a prompt that an agent wrote. Are the labels balanced? Is the format the same everywhere? Is there an example for the hard cases? Then ask the agent to run the prompt on a small test set and tell you how many answers were right.
 </Aside>
 
 ## Summary
 
-- Few-shot gives a few input and output pairs so the model copies the format and style.
-- Pick examples that cover every class, look like real cases, and have an identical format.
-- The order and balance of the examples affect the result, so check both.
-- Judge a prompt with a test set, not one or two tries.
+Few-shot means that you give the model a few pairs of input and output, and it copies the format and the style. Choose examples that cover every class, look like real cases, and all have exactly the same format. Check their order and balance too, because both change the result.
+
+Judge a prompt with a test set, not after one or two tries.

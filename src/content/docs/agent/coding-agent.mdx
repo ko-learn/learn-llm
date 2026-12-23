@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-You ask a coding agent to add a 10% member discount to the Seduh shop code, and a few minutes later it reports "done, all tests pass". That report isn't proof yet, so this chapter covers how to give a clear task and how to check the result yourself.
+When a builder says "the roof is finished", you still go up and look before it rains. You ask a coding agent to add a 10% member discount to the code of the Seduh shop. A few minutes later, it says "done, all tests pass". That's not proof yet. This chapter shows you how to give a clear task, and how to check the result yourself.
 
 ## Project instructions
 
-A coding agent runs the loop from the chapter [Agent Loop](../agent-loop/) with tools to read files, run commands, edit code, and run tests. Every session starts with no memory of your project, so the project rules go into an instructions file that is read at the start of a session: a text file at the project root, for example `INSTRUCTIONS.md`. Set up the small project first.
+A coding agent runs the loop from the chapter [Agent Loop](../agent-loop/), with tools to read files, run commands, edit code, and run tests. Every session starts without any memory of your project. So put the rules of the project in a file that the agent reads at the start of each session. That's a text file at the project root, for example `INSTRUCTIONS.md`. First, set up the small project.
 
 ```bash
 mkdir shop && cd shop && git init -q
@@ -46,11 +46,11 @@ git log --oneline
 80282a9 (HEAD -> main) Add order total calculation
 ```
 
-The contents of `INSTRUCTIONS.md` can be short: the exact test command, the rules that can't be guessed from the code, and firm prohibitions.
+`INSTRUCTIONS.md` can be short. Write down the exact test command, the rules that nobody can guess from the code, and what the agent must never do.
 
 ## The task and a branch
 
-A good task says when the work counts as done, with criteria that can be checked one by one, by the agent and by you.
+A good task says when the work is done. Write it as a list of points that you and the agent can check one by one.
 
 ```md title="Task"
 Add a 10% member discount to orderTotal.
@@ -62,7 +62,7 @@ Definition of done:
 - Do not change any file other than price.mjs and test-price.mjs.
 ```
 
-Work on a separate branch so the agent's changes are easy to compare and easy to throw away. One small task per branch also keeps the diff short enough to actually read.
+Work on a separate branch, so it's easy to compare the agent's changes and easy to throw them away. If you also do only one small task per branch, the diff stays short enough that you'll really read it.
 
 ```bash
 git switch -c agent/member-discount
@@ -74,7 +74,7 @@ Switched to a new branch 'agent/member-discount'
 
 ## Checking the work
 
-Assume the agent is finished and wrote these two files.
+Let's say the agent is finished and wrote these two files.
 
 ```js title="price.mjs"
 // Prices in rupiah, always integers
@@ -98,7 +98,7 @@ assert.equal(orderTotal(cart, { member: true }), 211500);
 console.log('2 tests passed');
 ```
 
-Start the check with the list of changed files.
+Start with the list of changed files.
 
 ```bash
 git status --short
@@ -112,7 +112,7 @@ git diff --stat
  1 file changed, 3 insertions(+), 2 deletions(-)
 ```
 
-`git diff --stat` only counts files that are already tracked, so `test-price.mjs` doesn't show up there. `git status` shows it with the mark `??`. Without this step, a new file can slip through without you ever reading it. Next, read the diff and run the tests yourself.
+`git diff --stat` only counts files that git already tracks, so you don't see `test-price.mjs` there. `git status` shows it with the mark `??`. If you skip this step, a new file can get in and you never read it. Next, read the diff and run the tests yourself.
 
 ```bash
 git diff price.mjs
@@ -135,11 +135,11 @@ index b741cc0..9c70f74 100644
 2 tests passed
 ```
 
-Try changing `0.9` to `0.8` in `price.mjs` and run the tests again. The test must fail. If it still passes, that test checks nothing.
+Now change `0.9` to `0.8` in `price.mjs` and run the tests again. The test must fail. If it still passes, that test checks nothing.
 
 ## Permissions and secrets
 
-In the default mode, a coding agent asks for your approval before most file edits and shell commands. Routine commands can be allowed and dangerous ones denied through `.agent/settings.json`, which is committed for the whole team. Personal rules go in `.agent/settings.local.json`.
+In the default mode, a coding agent asks for your approval before most file edits and shell commands. In `.agent/settings.json`, you can allow the commands that you use all the time and deny the dangerous ones. You commit that file for the whole team. Your personal rules go in `.agent/settings.local.json`.
 
 ```json title=".agent/settings.json"
 {
@@ -150,20 +150,19 @@ In the default mode, a coding agent asks for your approval before most file edit
 }
 ```
 
-The rule `Bash(git push *)` stops the agent from sending code to a remote without you, and `Read(./.env)` blocks the agent's file reading tool from that file.
+The rule `Bash(git push *)` stops the agent from sending code to a remote without you. With `Read(./.env)`, the agent's tool for reading files can't open that file.
 
 <Aside type="caution">
-A deny rule for `Read` applies to the coding agent's built-in file tools. A shell command that opens a file indirectly, for example a Node script that reads `.env` itself, can still get through. Keep production secrets outside the agent's working folder, and turn on the sandbox if you need limits at the operating system level.
+A deny rule for `Read` only works for the file tools that are built into the coding agent. A shell command that opens a file in another way can still get through, for example a Node script that reads `.env` itself. So keep production secrets outside the folder where the agent works. If you need limits from the operating system, turn on the sandbox.
 </Aside>
 
 <Aside type="tip" title="If an AI agent does the work">
 - After the agent commits, run `git diff --stat main` to see all the changes on the branch at once.
-- If `package.json` changed, run `git diff main -- package.json` and make sure every new dependency really exists in the registry (how to check is in the chapter [Hallucination](../../prompting/hallucination/)) and is really needed.
+- If `package.json` changed, run `git diff main -- package.json`. Make sure that every new dependency really exists in the registry (the chapter [Hallucination](../../prompting/hallucination/) shows how to check), and that you really need it.
 </Aside>
 
 ## Summary
 
-- A coding agent reads files, runs commands, edits code, and runs tests in a loop. Project rules are written in a project instructions file.
-- Write the task with criteria for done that can be checked, then work on a separate branch.
-- Check it yourself: `git status --short` for new files, `git diff` for their contents, then run the tests.
-- Set permissions in `.agent/settings.json` and keep production secrets outside the agent's working folder.
+A coding agent reads files, runs commands, edits code, and runs tests in a loop. You write the rules of the project in a file with project instructions. For each task, say how you'll both know that it's done, and work on a separate branch.
+
+Then check it yourself. Use `git status --short` to find new files and `git diff` to read the changes, and run the tests. Set permissions in `.agent/settings.json`, and keep production secrets outside the folder where the agent works.

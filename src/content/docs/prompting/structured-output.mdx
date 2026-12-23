@@ -7,11 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Your online shop program receives a customer message and has to record the order in a database. A friendly, long answer from the model is no use here, because the code only needs three values in places that never change.
+A form with boxes is boring, but a machine can read it. A handwritten letter is nicer, and the machine is lost. Your online shop has the same problem. It gets a message from a customer and has to save the order in a database. A long, friendly answer from the model doesn't help here, because the code only needs three values, always in the same places.
 
 ## Ask for clear JSON
 
-A sentence like `Okay, your order of two bags of arabica to Bandung` is nice for a person to read, but hard for code to handle. Ask for JSON, and state its shape exactly: the field names, the type of each field, and a ban on adding any other text.
+A sentence like `Okay, your order of two bags of arabica to Bandung` is nice for a person to read, but hard for code to work with. Ask for JSON, and say exactly what it should look like: the names of the fields, the type of each field, and no other text around it.
 
 ```text title="Prompt"
 Extract the order data from the customer message inside the <message> tag.
@@ -25,7 +25,7 @@ I would like to order 2 bags of arabica 250 gram, ship to Bandung.
 
 ## Validate on your side
 
-Even when asked clearly, a model sometimes still slips: a field is missing, a type is wrong, or there is an opening sentence before the JSON. That is why every output is checked before it is used. This program checks four sample outputs with a home-made validator.
+Even when you ask clearly, a model still makes mistakes sometimes. A field is missing, a type is wrong, or there's a sentence before the JSON. So check every output before you use it. This program checks four sample outputs with a small validator that we wrote ourselves.
 
 ```js
 // A small schema: field names and expected types.
@@ -68,11 +68,11 @@ output 3: rejected, field "quantity" must be integer
 output 4: rejected, not valid JSON
 ```
 
-The fourth output holds the right data, but the sentence `Sure! Here is the data:` in front of it makes `JSON.parse` fail. A rejected output can be sent back to the model with the error message, or passed on to a person. For a bigger schema, a validation library like Zod is more practical than a home-made validator.
+The fourth output has the right data, but the sentence `Sure! Here is the data:` comes first, so `JSON.parse` fails. When you reject an output, you can send it back to the model with the error message, or pass it on to a person. For a bigger schema, a validation library like Zod is more practical than your own validator.
 
 ## Structured outputs in the API
 
-The model API has a structured outputs feature. You give a JSON Schema through `output_config.format`, and the model's answer is constrained to follow it. As long as the answer ends normally, an opening sentence or a missing field like the ones above won't appear.
+The model API has a feature called structured outputs. You give it a JSON Schema through `output_config.format`, and the model's answer has to follow it. As long as the answer ends normally, you won't get an extra sentence or a missing field like the ones above.
 
 ```js title="order.js"
 import Anthropic from '@anthropic-ai/sdk';
@@ -111,19 +111,18 @@ const order = JSON.parse(text);
 console.log(order.product, order.quantity, order.city);
 ```
 
-Every object in the schema must have `additionalProperties: false`. Not every JSON Schema feature is supported: numeric limits like `minimum` and `maximum`, text length limits like `minLength` and `maxLength`, and recursive schemas can't be used. If you use Zod, `client.messages.parse()` together with the `zodOutputFormat` helper from `@anthropic-ai/sdk/helpers/zod` builds the schema from a Zod definition and returns the result in `parsed_output`, which is `null` when parsing fails.
+Every object in the schema must have `additionalProperties: false`. The API doesn't support all of JSON Schema. You can't use limits for numbers like `minimum` and `maximum`, limits for text length like `minLength` and `maxLength`, or recursive schemas. If you use Zod, take `client.messages.parse()` and the `zodOutputFormat` helper from `@anthropic-ai/sdk/helpers/zod`. They build the schema from a Zod definition and give you the result in `parsed_output`, which is `null` when parsing fails.
 
 ## Still validate
 
-Structured outputs guarantee the shape, but not that the contents are right. The schema above still allows a `quantity` of 0 or a negative number, because `minimum` isn't supported, and a misspelled city name still gets through. Required fields have a trap too: if the customer doesn't mention a quantity, the model still has to fill in something. A rule like `quantity` at least 1 is still checked in your code, and for information that may be missing from the message, add a way for the model to report it, for example a boolean field `quantityMentioned`.
+Structured outputs guarantee the shape. They don't guarantee that the contents are right. The schema above still allows a `quantity` of 0 or a negative number, because `minimum` isn't supported, and a city name with a typo still gets through. Required fields are a trap too. If the customer doesn't mention a quantity, the model still has to write something. So check a rule like "`quantity` is at least 1" in your own code. And if some information may be missing from the message, give the model a way to tell you, for example a boolean field `quantityMentioned`.
 
 <Aside type="tip" title="If an AI agent does the work">
-When an agent writes code that reads JSON from the model, search for every `JSON.parse(` and make sure there is a `stop_reason` check before it and validation of the contents after it. Also check that every object in the schema has `additionalProperties: false`. Then try one message that doesn't mention a quantity, and see whether the program catches it or quietly records a made-up number.
+When an agent writes code that reads JSON from the model, search for every `JSON.parse(`. Make sure that the code checks `stop_reason` before it, and checks the contents after it. Also check that every object in the schema has `additionalProperties: false`. Then try one message that doesn't mention a quantity. Does the program catch it, or does it quietly save a number that the model made up?
 </Aside>
 
 ## Summary
 
-- A program needs predictable output, so ask for JSON with the field names and types stated exactly.
-- Validate every output: parse it, check required fields and their types, then retry or pass to a person if it fails.
-- Structured outputs constrain the answer to a JSON Schema through `output_config.format`, with `additionalProperties: false` on every object.
-- Check `stop_reason` before reading the answer, and still validate business rules that can't be written in the schema.
+A program needs output that always looks the same. So ask for JSON, and name the fields and their types exactly. Check every output: parse it, look at the required fields and their types, and if it fails, try again or pass it to a person.
+
+With structured outputs, the answer has to follow a JSON Schema that you give through `output_config.format`, with `additionalProperties: false` on every object. Check `stop_reason` before you read the answer, and still check business rules that you can't write in the schema.
